@@ -28,9 +28,9 @@ fn main() {
             cpu.tick(&mut bus, &mut ctrl, nmos::exec);
             // println!("{} {}", bus, cpu);
             if bus.rw() {
-                bus.data = mem[bus.addr as usize];
+                bus.set_data(mem[bus.addr as usize]);
             } else {
-                mem[bus.addr as usize] = bus.data;
+                mem[bus.addr as usize] = bus.data();
             }
             if ctrl.sync() {
                 break;
@@ -42,6 +42,7 @@ fn main() {
     }
     let now = now.elapsed();
 
+    println!("PC: {:04x}", cpu.pc());
     println!("MHz: {}", 96561319.0 / (total_time(now) * 1000000.0));
 }
 

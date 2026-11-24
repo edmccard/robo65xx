@@ -79,7 +79,7 @@ pub fn exec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
         0x49 => CPU::imm_alu(CPU::eor, cpu, bus, ctrl),
         0x4a => CPU::implicit(|c| c.a = CPU::lsr(c.a, c), cpu, bus, ctrl),
         0x4b => CPU::imm_alu(
-            |v: u8, c: &mut CPU| c.a = CPU::lsr(c.a & v, c),
+            |v: u32, c: &mut CPU| c.a = CPU::lsr(c.a & v, c),
             cpu,
             bus,
             ctrl,
@@ -180,7 +180,7 @@ pub fn exec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
         0xa9 => CPU::imm_alu(CPU::lda, cpu, bus, ctrl),
         0xaa => CPU::implicit(|c| CPU::ldx(c.a, c), cpu, bus, ctrl),
         0xab => CPU::imm_alu(
-            |v: u8, c: &mut CPU| CPU::lax((c.a | 0xee) & v, c),
+            |v: u32, c: &mut CPU| CPU::lax((c.a | 0xee) & v, c),
             cpu,
             bus,
             ctrl,
@@ -350,7 +350,7 @@ pub fn new_exec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
         0x49 => CPU::imm_alu(CPU::eor, cpu, bus, ctrl),
         0x4a => CPU::implicit(|c| c.a = CPU::lsr(c.a, c), cpu, bus, ctrl),
         0x4b => CPU::imm_alu(
-            |v: u8, c: &mut CPU| c.a = CPU::lsr(c.a & v, c),
+            |v: u32, c: &mut CPU| c.a = CPU::lsr(c.a & v, c),
             cpu,
             bus,
             ctrl,
@@ -451,7 +451,7 @@ pub fn new_exec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
         0xa9 => CPU::imm_alu(CPU::lda, cpu, bus, ctrl),
         0xaa => CPU::implicit(|c| CPU::ldx(c.a, c), cpu, bus, ctrl),
         0xab => CPU::imm_alu(
-            |v: u8, c: &mut CPU| CPU::lax((c.a | 0xee) & v, c),
+            |v: u32, c: &mut CPU| CPU::lax((c.a | 0xee) & v, c),
             cpu,
             bus,
             ctrl,

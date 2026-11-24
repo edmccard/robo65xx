@@ -4,31 +4,39 @@ pub mod nmos;
 
 #[derive(Clone, Copy)]
 pub struct Bus {
-    pub addr: u16,
-    pub data: u8,
+    pub addr: u32,
+    data: u32,
     write: bool,
 }
 
 impl Bus {
     pub fn new(addr: u16, data: u8) -> Self {
         Self {
-            addr,
-            data,
+            addr: addr as u32,
+            data: data as u32,
             write: false,
         }
+    }
+
+    pub fn set_data(&mut self, data: u8) {
+        self.data = data as u32;
+    }
+
+    pub fn data(&self) -> u8 {
+        self.data as u8
     }
 
     pub fn rw(&self) -> bool {
         !self.write
     }
 
-    fn read(&mut self, addr: u16) {
-        self.addr = addr;
+    fn read(&mut self, addr: u32) {
+        self.addr = addr & 0xffff;
         self.write = false;
     }
 
-    fn write(&mut self, addr: u16, data: u8) {
-        self.addr = addr;
+    fn write(&mut self, addr: u32, data: u32) {
+        self.addr = addr & 0xffff;
         self.data = data;
         self.write = true;
     }
@@ -86,14 +94,14 @@ impl Display for Control {
 }
 
 #[derive(Clone, Copy, Default)]
-pub struct Flags(pub u8);
+pub struct Flags(pub u32);
 
 impl Flags {
     pub fn n(&self) -> bool {
         self.0 & 0b10000000 != 0
     }
 
-    fn set_n(&mut self, val: u8) {
+    fn set_n(&mut self, val: u32) {
         self.0 &= 0b01111111;
         self.0 |= val & 0b10000000;
     }
@@ -138,7 +146,7 @@ impl Flags {
         self.0 & 0b00000010 != 0
     }
 
-    fn set_z(&mut self, val: u8) {
+    fn set_z(&mut self, val: u32) {
         if val == 0 {
             self.0 |= 0b00000010;
         } else {
@@ -158,7 +166,7 @@ impl Flags {
         }
     }
 
-    fn set_nz(&mut self, val: u8) {
+    fn set_nz(&mut self, val: u32) {
         self.0 &= self.0 & 0b01111101;
         self.0 |= val & 0b10000000;
         if val == 0 {
@@ -166,7 +174,7 @@ impl Flags {
         }
     }
 
-    fn set_from(&mut self, val: u8, mask: u8) {
+    fn set_from(&mut self, val: u32, mask: u32) {
         self.0 = self.0 & !mask | val & mask | 0b00110000;
     }
 }
@@ -211,21 +219,21 @@ impl Default for Regs {
 
 pub struct CPU {
     // The current cycle of the current instruction.
-    op_cycle: u64,
+    op_cycle: u32,
     // The program counter.
-    pc: u16,
+    pc: u32,
     // The target for a jump.
-    vector: u16,
+    vector: u32,
     // The CPU flags.
     flags: Flags,
     // The accumulator.
-    a: u8,
+    a: u32,
     // The X-register.
-    x: u8,
+    x: u32,
     // The Y-register.
-    y: u8,
+    y: u32,
     // The stack pointer.
-    sp: u8,
+    sp: u32,
     // The instruction register.
     op: u32,
     // True if irq was active on the previous cycle
@@ -264,31 +272,31 @@ impl CPU {
             intg: false,
         };
         if let Some(regs) = regs {
-            cpu.a = regs.a;
-            cpu.x = regs.x;
-            cpu.y = regs.y;
-            cpu.sp = regs.sp;
-            cpu.flags.set_from(regs.flags, 0b11111111);
-            cpu.pc = regs.pc;
+            cpu.a = regs.a as u32;
+            cpu.x = regs.x as u32;
+            cpu.y = regs.y as u32;
+            cpu.sp = regs.sp as u32;
+            cpu.flags.set_from(regs.flags as u32, 0b11111111);
+            cpu.pc = regs.pc as u32;
         } else {
             cpu.intg = true;
         }
         cpu
     }
 
-    pub fn a(&self) -> u8 {
+    pub fn a(&self) -> u32 {
         self.a
     }
 
-    pub fn x(&self) -> u8 {
+    pub fn x(&self) -> u32 {
         self.x
     }
 
-    pub fn y(&self) -> u8 {
+    pub fn y(&self) -> u32 {
         self.y
     }
 
-    pub fn sp(&self) -> u8 {
+    pub fn sp(&self) -> u32 {
         self.sp
     }
 
@@ -296,12 +304,12 @@ impl CPU {
         self.flags
     }
 
-    pub fn pc(&self) -> u16 {
+    pub fn pc(&self) -> u32 {
         self.pc
     }
 
-    pub fn op(&self) -> u8 {
-        self.op as u8
+    pub fn op(&self) -> u32 {
+        self.op
     }
 
     pub fn tick<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
@@ -312,7 +320,7 @@ impl CPU {
             if self.intg {
                 self.op = 0x00;
             } else {
-                self.op = bus.data as u32;
+                self.op = bus.data;
                 self.pc = self.pc.wrapping_add(1);
             }
             self.op_cycle = 0;
@@ -337,12 +345,12 @@ impl CPU {
 
     // Read from the stack.
     fn read_sp(&mut self, bus: &mut Bus) {
-        bus.read(self.sp as u16 | 0x100);
+        bus.read(self.sp | 0x100);
     }
 
     // Write to the stack.
-    fn write_sp(&mut self, bus: &mut Bus, data: u8) {
-        bus.write(self.sp as u16 | 0x100, data);
+    fn write_sp(&mut self, bus: &mut Bus, data: u32) {
+        bus.write(self.sp | 0x100, data);
     }
 
     // Set up opcode fetch
@@ -352,50 +360,50 @@ impl CPU {
     }
 }
 
-fn add_without_carry(a: u16, b: u8) -> u16 {
-    a & 0xff00 | (a.wrapping_add(b as u16) & 0xff)
+fn add_without_carry(a: u32, b: u32) -> u32 {
+    a & 0xff00 | (a.wrapping_add(b) & 0xff)
 }
 
 trait Alu<Args> {
-    fn run(&self, data: u8, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control);
+    fn run(&self, data: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control);
 }
 
-impl<F> Alu<(u8, &mut CPU)> for F
+impl<F> Alu<(u32, &mut CPU)> for F
 where
-    F: Fn(u8, &mut CPU),
+    F: Fn(u32, &mut CPU),
 {
-    fn run(&self, data: u8, cpu: &mut CPU, _: &mut Bus, _: &mut Control) {
+    fn run(&self, data: u32, cpu: &mut CPU, _: &mut Bus, _: &mut Control) {
         self(data, cpu);
     }
 }
 
-impl<F> Alu<(u8, &mut CPU, &mut Bus, &mut Control)> for F
+impl<F> Alu<(u32, &mut CPU, &mut Bus, &mut Control)> for F
 where
-    F: Fn(u8, &mut CPU, &mut Bus, &mut Control),
+    F: Fn(u32, &mut CPU, &mut Bus, &mut Control),
 {
-    fn run(&self, data: u8, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn run(&self, data: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
         self(data, cpu, bus, ctrl);
     }
 }
 
 trait Rmw<Args> {
-    fn run(&self, data: u8, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> u8;
+    fn run(&self, data: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> u32;
 }
 
-impl<F> Rmw<(u8, &mut CPU)> for F
+impl<F> Rmw<(u32, &mut CPU)> for F
 where
-    F: Fn(u8, &mut CPU) -> u8,
+    F: Fn(u32, &mut CPU) -> u32,
 {
-    fn run(&self, data: u8, cpu: &mut CPU, _: &mut Bus, _: &mut Control) -> u8 {
+    fn run(&self, data: u32, cpu: &mut CPU, _: &mut Bus, _: &mut Control) -> u32 {
         self(data, cpu)
     }
 }
 
-impl<F> Rmw<(u8, &mut CPU, &mut Bus, &mut Control)> for F
+impl<F> Rmw<(u32, &mut CPU, &mut Bus, &mut Control)> for F
 where
-    F: Fn(u8, &mut CPU, &mut Bus, &mut Control) -> u8,
+    F: Fn(u32, &mut CPU, &mut Bus, &mut Control) -> u32,
 {
-    fn run(&self, data: u8, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> u8 {
+    fn run(&self, data: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> u32 {
         self(data, cpu, bus, ctrl)
     }
 }
@@ -441,7 +449,7 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                bus.read(bus.data as u16); // operand
+                bus.read(bus.data); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -452,14 +460,14 @@ impl CPU {
         }
     }
 
-    fn zp_store(src: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
+    fn zp_store(src: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
         match cpu.op_cycle {
             0 => {
                 bus.read(cpu.pc); // zero-page address
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                bus.write(bus.data as u16, src);
+                bus.write(bus.data, src);
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -476,7 +484,7 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                bus.read(bus.data as u16); // operand
+                bus.read(bus.data); // operand
             }
             2 => {
                 bus.write(bus.addr, bus.data); // dummy write
@@ -500,12 +508,12 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                bus.read((bus.data as u16).wrapping_shl(8) | cpu.vector); // operand
+                bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -516,19 +524,19 @@ impl CPU {
         }
     }
 
-    fn abs_store(src: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
+    fn abs_store(src: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
         match cpu.op_cycle {
             0 => {
                 bus.read(cpu.pc); // low byte of address
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                bus.write((bus.data as u16).wrapping_shl(8) | cpu.vector, src);
+                bus.write((bus.data).wrapping_shl(8) | cpu.vector, src);
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -545,12 +553,12 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                bus.read((bus.data as u16).wrapping_shl(8) | cpu.vector); // operand
+                bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
             }
             3 => {
                 bus.write(bus.addr, bus.data); // dummy write
@@ -568,7 +576,7 @@ impl CPU {
     }
 
     fn zpi_alu<Args>(
-        idx: u8,
+        idx: u32,
         op: impl Alu<Args>,
         cpu: &mut Self,
         bus: &mut Bus,
@@ -580,8 +588,8 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = add_without_carry(bus.data as u16, idx);
-                bus.read(bus.data as u16); // dummy read
+                cpu.vector = add_without_carry(bus.data, idx);
+                bus.read(bus.data); // dummy read
             }
             2 => {
                 bus.read(cpu.vector); // operand
@@ -595,15 +603,15 @@ impl CPU {
         }
     }
 
-    fn zpi_store(idx: u8, src: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
+    fn zpi_store(idx: u32, src: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
         match cpu.op_cycle {
             0 => {
                 bus.read(cpu.pc); // base zero-page address
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = add_without_carry(bus.data as u16, idx);
-                bus.read(bus.data as u16); // dummy read
+                cpu.vector = add_without_carry(bus.data, idx);
+                bus.read(bus.data); // dummy read
             }
             2 => {
                 bus.write(cpu.vector, src); // operand
@@ -617,7 +625,7 @@ impl CPU {
     }
 
     fn zpi_rmw<Args>(
-        idx: u8,
+        idx: u32,
         op: impl Rmw<Args>,
         cpu: &mut Self,
         bus: &mut Bus,
@@ -629,8 +637,8 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = add_without_carry(bus.data as u16, idx);
-                bus.read(bus.data as u16); // dummy read
+                cpu.vector = add_without_carry(bus.data, idx);
+                bus.read(bus.data); // dummy read
             }
             2 => {
                 bus.read(cpu.vector); // operand
@@ -651,7 +659,7 @@ impl CPU {
     }
 
     fn abi_alu<Args>(
-        idx: u8,
+        idx: u32,
         op: impl Alu<Args>,
         cpu: &mut Self,
         bus: &mut Bus,
@@ -663,13 +671,13 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
-                let addr = cpu.vector.wrapping_add(idx as u16);
+                cpu.vector |= (bus.data).wrapping_shl(8);
+                let addr = cpu.vector.wrapping_add(idx);
                 if addr & 0xff00 == cpu.vector & 0xff00 {
                     bus.read(add_without_carry(cpu.vector, idx)); // operand
                     cpu.op_cycle += 1;
@@ -678,7 +686,7 @@ impl CPU {
                 }
             }
             3 => {
-                bus.read(cpu.vector.wrapping_add(idx as u16)); // operand
+                bus.read(cpu.vector.wrapping_add(idx)); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -689,23 +697,23 @@ impl CPU {
         }
     }
 
-    fn abi_store(idx: u8, src: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
+    fn abi_store(idx: u32, src: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
         match cpu.op_cycle {
             0 => {
                 bus.read(cpu.pc); // low byte of address
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
+                cpu.vector |= (bus.data).wrapping_shl(8);
                 bus.read(add_without_carry(cpu.vector, idx)); // dummy read
             }
             3 => {
-                bus.write(cpu.vector.wrapping_add(idx as u16), src);
+                bus.write(cpu.vector.wrapping_add(idx), src);
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -716,7 +724,7 @@ impl CPU {
     }
 
     fn abi_rmw<Args>(
-        idx: u8,
+        idx: u32,
         op: impl Rmw<Args>,
         cpu: &mut Self,
         bus: &mut Bus,
@@ -728,16 +736,16 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
+                cpu.vector |= (bus.data).wrapping_shl(8);
                 bus.read(add_without_carry(cpu.vector, idx)); // dummy read
             }
             3 => {
-                bus.read(cpu.vector.wrapping_add(idx as u16)); // operand
+                bus.read(cpu.vector.wrapping_add(idx)); // operand
             }
             4 => {
                 bus.write(bus.addr, bus.data); // dummy write
@@ -761,18 +769,18 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = add_without_carry(bus.data as u16, cpu.x);
-                bus.read(bus.data as u16); // dummy read
+                cpu.vector = add_without_carry(bus.data, cpu.x);
+                bus.read(bus.data); // dummy read
             }
             2 => {
                 bus.read(cpu.vector); // low byte of address
             }
             3 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
             }
             4 => {
-                bus.read((bus.data as u16).wrapping_shl(8) | cpu.vector); // operand
+                bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -783,25 +791,25 @@ impl CPU {
         }
     }
 
-    fn izx_store(src: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
+    fn izx_store(src: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
         match cpu.op_cycle {
             0 => {
                 bus.read(cpu.pc); // base zero-page pointer to address
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = add_without_carry(bus.data as u16, cpu.x);
-                bus.read(bus.data as u16); // dummy read
+                cpu.vector = add_without_carry(bus.data, cpu.x);
+                bus.read(bus.data); // dummy read
             }
             2 => {
                 bus.read(cpu.vector); // low byte of address
             }
             3 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
             }
             4 => {
-                bus.write((bus.data as u16).wrapping_shl(8) | cpu.vector, src); // operand
+                bus.write((bus.data).wrapping_shl(8) | cpu.vector, src); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -818,18 +826,18 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = add_without_carry(bus.data as u16, cpu.x);
-                bus.read(bus.data as u16); // dummy read
+                cpu.vector = add_without_carry(bus.data, cpu.x);
+                bus.read(bus.data); // dummy read
             }
             2 => {
                 bus.read(cpu.vector); // low byte of address
             }
             3 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
             }
             4 => {
-                bus.read((bus.data as u16).wrapping_shl(8) | cpu.vector); // operand
+                bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
             }
             5 => {
                 bus.write(bus.addr, bus.data); // dummy write
@@ -853,16 +861,16 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.vector); // low byte of base address
             }
             2 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
             }
             3 => {
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
-                let addr = cpu.vector.wrapping_add(cpu.y as u16);
+                cpu.vector |= (bus.data).wrapping_shl(8);
+                let addr = cpu.vector.wrapping_add(cpu.y);
                 if addr & 0xff00 == cpu.vector & 0xff00 {
                     bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
                     cpu.op_cycle += 1;
@@ -871,7 +879,7 @@ impl CPU {
                 }
             }
             4 => {
-                bus.read(cpu.vector.wrapping_add(cpu.y as u16)); // operand
+                bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -882,26 +890,26 @@ impl CPU {
         }
     }
 
-    fn izy_store(src: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
+    fn izy_store(src: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control) {
         match cpu.op_cycle {
             0 => {
                 bus.read(cpu.pc); // zero-page pointer to base address
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.vector); // low byte of base address
             }
             2 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
             }
             3 => {
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
+                cpu.vector |= (bus.data).wrapping_shl(8);
                 bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
             }
             4 => {
-                bus.write(cpu.vector.wrapping_add(cpu.y as u16), src); // operand
+                bus.write(cpu.vector.wrapping_add(cpu.y), src); // operand
                 cpu.poll_intg(ctrl);
             }
             _ => {
@@ -918,19 +926,19 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.vector); // low byte of base address
             }
             2 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
             }
             3 => {
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
+                cpu.vector |= (bus.data).wrapping_shl(8);
                 bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
             }
             4 => {
-                bus.read(cpu.vector.wrapping_add(cpu.y as u16)); // operand
+                bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
             }
             5 => {
                 bus.write(bus.addr, bus.data); // dummy write
@@ -950,89 +958,89 @@ impl CPU {
 
 // ALU operations.
 impl CPU {
-    fn nop(_: u8, _: &mut Self) {}
+    fn nop(_: u32, _: &mut Self) {}
 
-    fn lda(data: u8, cpu: &mut Self) {
-        cpu.a = data;
+    fn lda(data: u32, cpu: &mut Self) {
+        cpu.a = data & 0xff;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn xaa(data: u8, cpu: &mut Self, _: &mut Bus, ctrl: &mut Control) {
+    fn xaa(data: u32, cpu: &mut Self, _: &mut Bus, ctrl: &mut Control) {
         let magic = if ctrl.rdy { 0xee } else { 0xef };
         CPU::lda((cpu.a | magic) & cpu.x & data, cpu);
     }
 
-    fn ldx(data: u8, cpu: &mut Self) {
-        cpu.x = data;
+    fn ldx(data: u32, cpu: &mut Self) {
+        cpu.x = data & 0xff;
         cpu.flags.set_nz(cpu.x);
     }
 
-    fn lax(data: u8, cpu: &mut Self) {
-        cpu.x = data;
-        cpu.a = data;
+    fn lax(data: u32, cpu: &mut Self) {
+        cpu.x = data & 0xff;
+        cpu.a = data & 0xff;
         cpu.flags.set_nz(cpu.x);
     }
 
-    fn las(data: u8, cpu: &mut Self) {
+    fn las(data: u32, cpu: &mut Self) {
         cpu.sp &= data;
-        cpu.a = cpu.sp;
-        cpu.x = cpu.sp;
+        cpu.a = cpu.sp & 0xff;
+        cpu.x = cpu.sp & 0xff;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn ldy(data: u8, cpu: &mut Self) {
+    fn ldy(data: u32, cpu: &mut Self) {
         cpu.y = data;
         cpu.flags.set_nz(cpu.y);
     }
 
-    fn and(data: u8, cpu: &mut Self) {
+    fn and(data: u32, cpu: &mut Self) {
         cpu.a &= data;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn ora(data: u8, cpu: &mut Self) {
+    fn ora(data: u32, cpu: &mut Self) {
         cpu.a |= data;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn eor(data: u8, cpu: &mut Self) {
+    fn eor(data: u32, cpu: &mut Self) {
         cpu.a ^= data;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn bit(data: u8, cpu: &mut Self) {
+    fn bit(data: u32, cpu: &mut Self) {
         cpu.flags.set_z(cpu.a & data);
         cpu.flags.set_from(data, 0b11000000);
     }
 
-    fn cmp(data: u8, cpu: &mut Self) {
+    fn cmp(data: u32, cpu: &mut Self) {
         cpu.flags.set_nz(cpu.a.wrapping_sub(data));
         cpu.flags.update_c(data <= cpu.a);
     }
 
-    fn cpx(data: u8, cpu: &mut Self) {
+    fn cpx(data: u32, cpu: &mut Self) {
         cpu.flags.set_nz(cpu.x.wrapping_sub(data));
         cpu.flags.update_c(data <= cpu.x);
     }
 
-    fn cpy(data: u8, cpu: &mut Self) {
+    fn cpy(data: u32, cpu: &mut Self) {
         cpu.flags.set_nz(cpu.y.wrapping_sub(data));
         cpu.flags.update_c(data <= cpu.y);
     }
 
-    fn sbx(data: u8, cpu: &mut Self) {
+    fn sbx(data: u32, cpu: &mut Self) {
         cpu.x &= cpu.a;
         cpu.flags.update_c(cpu.x >= data);
-        cpu.x = cpu.x.wrapping_sub(data);
+        cpu.x = cpu.x.wrapping_sub(data) & 0xff;
         cpu.flags.set_nz(cpu.x);
     }
 
-    fn anc(data: u8, cpu: &mut Self) {
+    fn anc(data: u32, cpu: &mut Self) {
         CPU::and(data, cpu);
         cpu.flags.update_c(cpu.a & 0x80 != 0);
     }
 
-    fn adc(data: u8, cpu: &mut Self) {
+    fn adc(data: u32, cpu: &mut Self) {
         if cpu.flags.d() {
             CPU::adc_dec(data, cpu);
         } else {
@@ -1040,41 +1048,39 @@ impl CPU {
         }
     }
 
-    fn adc_dec(data: u8, cpu: &mut Self) {
-        let val = data as u16;
-        let a = cpu.a as u16;
+    fn adc_dec(data: u32, cpu: &mut Self) {
+        let a = cpu.a;
         let mut sl = (a & 0x0f)
-            .wrapping_add(val & 0x0f)
-            .wrapping_add(cpu.flags.c() as u16);
+            .wrapping_add(data & 0x0f)
+            .wrapping_add(cpu.flags.c() as u32);
         if sl >= 0x0a {
             sl = (sl.wrapping_add(0x06) & 0x0f).wrapping_add(0x10);
         }
-        let mut sum = (a & 0xf0).wrapping_add(val & 0xf0).wrapping_add(sl);
-        let v = !(a ^ val) & (val ^ sum) & 0x80;
+        let mut sum = (a & 0xf0).wrapping_add(data & 0xf0).wrapping_add(sl);
+        let v = !(a ^ data) & (data ^ sum) & 0x80;
         cpu.flags.update_v(v != 0);
-        cpu.flags.set_n(sum as u8);
+        cpu.flags.set_n(sum);
         cpu.flags
-            .set_z(a.wrapping_add(val).wrapping_add(cpu.flags.c() as u16) as u8);
+            .set_z(a.wrapping_add(data).wrapping_add(cpu.flags.c() as u32) & 0xff);
 
         if sum >= 0xa0 {
             sum = sum.wrapping_add(0x60);
         }
         cpu.flags.update_c(sum >= 0x100);
-        cpu.a = sum as u8;
+        cpu.a = sum & 0xff;
     }
 
-    fn adc_hex(data: u8, cpu: &mut Self) {
-        let val = data as u16;
-        let a = cpu.a as u16;
-        let sum = a.wrapping_add(val).wrapping_add(cpu.flags.c() as u16);
-        let v = !(a ^ val) & (val ^ sum) & 0x80;
+    fn adc_hex(data: u32, cpu: &mut Self) {
+        let a = cpu.a;
+        let sum = a.wrapping_add(data).wrapping_add(cpu.flags.c() as u32);
+        let v = !(a ^ data) & (data ^ sum) & 0x80;
         cpu.flags.update_v(v != 0);
         cpu.flags.update_c(sum > 0xff);
-        cpu.a = sum as u8;
+        cpu.a = sum & 0xff;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn sbc(data: u8, cpu: &mut Self) {
+    fn sbc(data: u32, cpu: &mut Self) {
         if cpu.flags.d() {
             CPU::sbc_dec(data, cpu);
         } else {
@@ -1082,15 +1088,14 @@ impl CPU {
         }
     }
 
-    fn sbc_dec(data: u8, cpu: &mut Self) {
-        let val = data as u16;
-        let a = cpu.a as u16;
-        let bdiff = a.wrapping_sub(val).wrapping_sub(!cpu.flags.c() as u16);
-        let v = (a ^ bdiff) & (a ^ val) & 0x80;
+    fn sbc_dec(data: u32, cpu: &mut Self) {
+        let a = cpu.a;
+        let bdiff = a.wrapping_sub(data).wrapping_sub(!cpu.flags.c() as u32);
+        let v = (a ^ bdiff) & (a ^ data) & 0x80;
         cpu.flags.update_v(v != 0);
-        cpu.flags.set_nz(bdiff as u8);
+        cpu.flags.set_nz(bdiff);
 
-        let val = val as i16;
+        let val = data as i16;
         let mut dl = (a as i16 & 0x0f)
             .wrapping_sub(val & 0x0f)
             .wrapping_sub(!cpu.flags.c() as i16);
@@ -1103,23 +1108,22 @@ impl CPU {
         }
 
         cpu.flags.update_c(bdiff < 0x100);
-        cpu.a = diff as u16 as u8;
+        cpu.a = (diff as u32) & 0xff;
     }
 
-    fn sbc_hex(data: u8, cpu: &mut Self) {
-        let val = data as u16;
-        let a = cpu.a as u16;
-        let diff = a.wrapping_sub(val).wrapping_sub(!cpu.flags.c() as u16);
-        let v = (a ^ diff) & (a ^ val) & 0x80;
+    fn sbc_hex(data: u32, cpu: &mut Self) {
+        let a = cpu.a;
+        let diff = a.wrapping_sub(data).wrapping_sub(!cpu.flags.c() as u32);
+        let v = (a ^ diff) & (a ^ data) & 0x80;
         cpu.flags.update_v(v != 0);
         cpu.flags.update_c(diff < 0x100);
-        cpu.a = diff as u8;
+        cpu.a = diff & 0xff;
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn arr(data: u8, cpu: &mut Self) {
+    fn arr(data: u32, cpu: &mut Self) {
         cpu.a &= data;
-        let arr = (cpu.a >> 1) | ((cpu.flags.c() as u8).wrapping_shl(7));
+        let arr = (cpu.a >> 1) | ((cpu.flags.c() as u32).wrapping_shl(7));
         cpu.flags.set_nz(arr);
 
         if cpu.flags.d() {
@@ -1129,7 +1133,7 @@ impl CPU {
         }
     }
 
-    fn arr_dec(data: u8, cpu: &mut Self) {
+    fn arr_dec(data: u32, cpu: &mut Self) {
         let mut val = data;
         cpu.flags.update_v((val ^ cpu.a) & 0x40 != 0);
         if (cpu.a & 0x0f) >= 0x05 {
@@ -1139,87 +1143,87 @@ impl CPU {
         if cpu.flags.c() {
             val = val.wrapping_add(0x60);
         }
-        cpu.a = val;
+        cpu.a = val & 0xff;
     }
 
-    fn arr_hex(data: u8, cpu: &mut Self) {
+    fn arr_hex(data: u32, cpu: &mut Self) {
         cpu.flags.update_c((data & 0x40) != 0);
         cpu.flags
             .update_v((data & 0x40) ^ ((data & 0x20).wrapping_shl(1)) != 0);
-        cpu.a = data;
+        cpu.a = data & 0xff;
     }
 
-    fn inc(data: u8, cpu: &mut Self) -> u8 {
-        let val = data.wrapping_add(1);
+    fn inc(data: u32, cpu: &mut Self) -> u32 {
+        let val = data.wrapping_add(1) & 0xff;
         cpu.flags.set_nz(val);
         val
     }
 
-    fn isc(data: u8, cpu: &mut Self) -> u8 {
-        let val = data.wrapping_add(1);
+    fn isc(data: u32, cpu: &mut Self) -> u32 {
+        let val = data.wrapping_add(1) & 0xff;
         CPU::sbc(val, cpu);
         val
     }
 
-    fn dec(data: u8, cpu: &mut Self) -> u8 {
-        let val = data.wrapping_sub(1);
+    fn dec(data: u32, cpu: &mut Self) -> u32 {
+        let val = data.wrapping_sub(1) & 0xff;
         cpu.flags.set_nz(val);
         val
     }
 
-    fn dcp(data: u8, cpu: &mut Self) -> u8 {
-        let val = data.wrapping_sub(1);
+    fn dcp(data: u32, cpu: &mut Self) -> u32 {
+        let val = data.wrapping_sub(1) & 0xff;
         CPU::cmp(val, cpu);
         val
     }
 
-    fn asl(data: u8, cpu: &mut Self) -> u8 {
-        let val = data.wrapping_shl(1);
+    fn asl(data: u32, cpu: &mut Self) -> u32 {
+        let val = data.wrapping_shl(1) & 0xff;
         cpu.flags.set_nz(val);
         cpu.flags.update_c(data & 0x80 != 0);
         val
     }
 
-    fn slo(data: u8, cpu: &mut Self) -> u8 {
+    fn slo(data: u32, cpu: &mut Self) -> u32 {
         let val = CPU::asl(data, cpu);
         CPU::ora(val, cpu);
         val
     }
 
-    fn rol(data: u8, cpu: &mut Self) -> u8 {
-        let val = data.wrapping_shl(1) | cpu.flags.c() as u8;
+    fn rol(data: u32, cpu: &mut Self) -> u32 {
+        let val = (data.wrapping_shl(1) & 0xff) | cpu.flags.c() as u32;
         cpu.flags.set_nz(val);
         cpu.flags.update_c(data & 0x80 != 0);
         val
     }
 
-    fn rla(data: u8, cpu: &mut Self) -> u8 {
+    fn rla(data: u32, cpu: &mut Self) -> u32 {
         let val = CPU::rol(data, cpu);
         CPU::and(val, cpu);
         val
     }
 
-    fn ror(data: u8, cpu: &mut Self) -> u8 {
-        let val = (data >> 1) | (cpu.flags.c() as u8).wrapping_shl(7);
+    fn ror(data: u32, cpu: &mut Self) -> u32 {
+        let val = (data >> 1) | (cpu.flags.c() as u32).wrapping_shl(7);
         cpu.flags.set_nz(val);
         cpu.flags.update_c(data & 0x1 != 0);
         val
     }
 
-    fn rra(data: u8, cpu: &mut Self) -> u8 {
+    fn rra(data: u32, cpu: &mut Self) -> u32 {
         let val = CPU::ror(data, cpu);
         CPU::adc(val, cpu);
         val
     }
 
-    fn lsr(data: u8, cpu: &mut Self) -> u8 {
+    fn lsr(data: u32, cpu: &mut Self) -> u32 {
         let val = data >> 1;
         cpu.flags.set_nz(val);
         cpu.flags.update_c(data & 0x01 != 0);
         val
     }
 
-    fn sre(data: u8, cpu: &mut Self) -> u8 {
+    fn sre(data: u32, cpu: &mut Self) -> u32 {
         let val = CPU::lsr(data, cpu);
         CPU::eor(val, cpu);
         val
@@ -1236,7 +1240,7 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u16);
+                cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
                 bus.read(cpu.pc); // dummy read
                 if !take {
                     cpu.fetch(bus, ctrl);
@@ -1290,19 +1294,19 @@ impl CPU {
                 if res {
                     cpu.read_sp(bus); // dummy read
                 } else {
-                    cpu.write_sp(bus, (cpu.pc >> 8) as u8);
+                    cpu.write_sp(bus, (cpu.pc >> 8) & 0xff);
                 }
             }
             2 => {
-                cpu.sp = cpu.sp.wrapping_sub(1);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
                 if res {
                     cpu.read_sp(bus); // dummy read
                 } else {
-                    cpu.write_sp(bus, cpu.pc as u8);
+                    cpu.write_sp(bus, cpu.pc & 0xff);
                 }
             }
             3 => {
-                cpu.sp = cpu.sp.wrapping_sub(1);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
                 // ??? is this here or at end of prev cycle?
                 if res {
                     cpu.vector = 0xfffc;
@@ -1321,7 +1325,7 @@ impl CPU {
                 }
             }
             4 => {
-                cpu.sp = cpu.sp.wrapping_sub(1);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
                 bus.read(cpu.vector); // low byte of target
 
                 // ??? is this here or at start of next cycle?
@@ -1330,13 +1334,13 @@ impl CPU {
                 cpu.intg = false;
             }
             5 => {
-                let vec_lo = bus.data as u16;
+                let vec_lo = bus.data;
                 bus.read(cpu.vector.wrapping_add(1)); // high byte of target
                 cpu.vector = vec_lo;
             }
             _ => {
                 debug_assert_eq!(6, cpu.op_cycle);
-                cpu.pc = (bus.data as u16).wrapping_shl(8) | cpu.vector;
+                cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1351,23 +1355,23 @@ impl CPU {
                 cpu.read_sp(bus); // dummy read
             }
             2 => {
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus);
             }
             3 => {
                 cpu.flags.set_from(bus.data, 0b11111111);
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus); // low byte of return address
             }
             4 => {
-                cpu.vector = bus.data as u16;
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.vector = bus.data;
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus); // high byte of return address
                 cpu.poll_intg(ctrl);
             }
             _ => {
                 debug_assert_eq!(5, cpu.op_cycle);
-                cpu.pc = (bus.data as u16).wrapping_shl(8) | cpu.vector;
+                cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1380,13 +1384,13 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of target address
                 cpu.poll_intg(ctrl);
             }
             _ => {
                 debug_assert_eq!(2, cpu.op_cycle);
-                cpu.pc = (bus.data as u16).wrapping_shl(8) | cpu.vector;
+                cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1399,22 +1403,22 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 bus.read(cpu.pc); // high byte of pointer address
             }
             2 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector |= (bus.data as u16).wrapping_shl(8);
+                cpu.vector |= (bus.data).wrapping_shl(8);
                 bus.read(cpu.vector); // low byte of target address
             }
             3 => {
                 bus.read(add_without_carry(cpu.vector, 1)); // high byte of target address
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 cpu.poll_intg(ctrl);
             }
             _ => {
                 debug_assert_eq!(4, cpu.op_cycle);
-                cpu.pc = (bus.data as u16).wrapping_shl(8) | cpu.vector;
+                cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1427,24 +1431,24 @@ impl CPU {
             }
             1 => {
                 cpu.pc = cpu.pc.wrapping_add(1);
-                cpu.vector = bus.data as u16;
+                cpu.vector = bus.data;
                 cpu.read_sp(bus); // dummy read
             }
             2 => {
-                cpu.write_sp(bus, (cpu.pc >> 8) as u8);
+                cpu.write_sp(bus, (cpu.pc >> 8) & 0xff);
             }
             3 => {
-                cpu.sp = cpu.sp.wrapping_sub(1);
-                cpu.write_sp(bus, cpu.pc as u8);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+                cpu.write_sp(bus, cpu.pc & 0xff);
             }
             4 => {
-                cpu.sp = cpu.sp.wrapping_sub(1);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
                 bus.read(cpu.pc); // high byte of target
                 cpu.poll_intg(ctrl);
             }
             _ => {
                 debug_assert_eq!(5, cpu.op_cycle);
-                cpu.pc = (bus.data as u16).wrapping_shl(8) | cpu.vector;
+                cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1459,16 +1463,16 @@ impl CPU {
                 cpu.read_sp(bus); // dummy read
             }
             2 => {
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus); // low byte of return address
             }
             3 => {
-                cpu.vector = bus.data as u16;
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.vector = bus.data;
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus); // high byte of return address
             }
             4 => {
-                cpu.pc = (bus.data as u16).wrapping_shl(8) | cpu.vector;
+                cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
                 bus.read(cpu.pc); // dummy read
                 cpu.poll_intg(ctrl);
             }
@@ -1494,7 +1498,7 @@ impl CPU {
             }
             _ => {
                 debug_assert_eq!(2, cpu.op_cycle);
-                cpu.sp = cpu.sp.wrapping_sub(1);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1509,13 +1513,13 @@ impl CPU {
                 cpu.read_sp(bus); // dummy read
             }
             2 => {
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus); // data
                 cpu.poll_intg(ctrl);
             }
             _ => {
                 debug_assert_eq!(3, cpu.op_cycle);
-                cpu.a = bus.data;
+                cpu.a = bus.data & 0xff;
                 cpu.flags.set_nz(cpu.a);
                 cpu.fetch(bus, ctrl);
             }
@@ -1533,7 +1537,7 @@ impl CPU {
             }
             _ => {
                 debug_assert_eq!(2, cpu.op_cycle);
-                cpu.sp = cpu.sp.wrapping_sub(1);
+                cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
                 cpu.fetch(bus, ctrl);
             }
         }
@@ -1548,7 +1552,7 @@ impl CPU {
                 cpu.read_sp(bus); // dummy read
             }
             2 => {
-                cpu.sp = cpu.sp.wrapping_add(1);
+                cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
                 cpu.read_sp(bus); // data
                 cpu.poll_intg(ctrl);
             }
@@ -1633,15 +1637,15 @@ impl CPU {
         }
     }
 
-    fn unstable_high_byte<F>(data: F, idx: u8, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control)
+    fn unstable_high_byte<F>(data: F, idx: u32, cpu: &mut Self, bus: &mut Bus, ctrl: &mut Control)
     where
-        F: Fn(&mut Self) -> u8,
+        F: Fn(&mut Self) -> u32,
     {
-        let hi1 = ((cpu.vector >> 8) as u8).wrapping_add(1);
+        let hi1 = (cpu.vector >> 8).wrapping_add(1);
         let data = data(cpu);
         let val = if ctrl.rdy { data } else { data & hi1 };
-        if bus.addr != cpu.vector.wrapping_add(idx as u16) {
-            bus.write(((data & hi1) as u16).wrapping_shl(8) | bus.addr & 0xff, val);
+        if bus.addr != cpu.vector.wrapping_add(idx) {
+            bus.write((data & hi1).wrapping_shl(8) | bus.addr & 0xff, val);
         } else {
             bus.write(bus.addr, val);
         }

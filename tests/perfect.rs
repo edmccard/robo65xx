@@ -363,9 +363,9 @@ impl Harness {
     fn r_tick(&mut self) {
         self.cpu.tick(&mut self.bus, &mut self.ctrl, nmos::exec);
         if self.bus.rw() {
-            self.bus.data = self.mem[self.bus.addr as usize];
+            self.bus.set_data(self.mem[self.bus.addr as usize]);
         } else {
-            self.mem[self.bus.addr as usize] = self.bus.data;
+            self.mem[self.bus.addr as usize] = self.bus.data();
         }
     }
 
