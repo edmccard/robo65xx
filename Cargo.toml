@@ -7,5 +7,8 @@ version = "0.1.0"
 edition = "2024"
 repository = "https://github.com/edmccard/robo65xx"
 
+[profile.release]
+lto = true
+
 [dev-dependencies]
 perfect6502_rs = { path = "../perfect6502-rs" }

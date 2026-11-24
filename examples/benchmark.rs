@@ -1,0 +1,50 @@
+use std::{
+    io::Read,
+    time::{Duration, Instant},
+};
+
+use robo65xx::*;
+
+fn main() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("6502_functional_test.bin");
+    let mut file = std::fs::File::open(path).unwrap();
+
+    let mut mem = Vec::new();
+    file.read_to_end(&mut mem).unwrap();
+
+    let mut cpu = CPU::new(&Some(Regs {
+        pc: 0x400,
+        ..Default::default()
+    }));
+    let mut bus = Bus::new(0x400, mem[0x400]);
+    let mut ctrl = Control::new();
+
+    let now = Instant::now();
+    loop {
+        let prev_pc = cpu.pc();
+        loop {
+            cpu.tick(&mut bus, &mut ctrl, nmos::exec);
+            // println!("{} {}", bus, cpu);
+            if bus.rw() {
+                bus.data = mem[bus.addr as usize];
+            } else {
+                mem[bus.addr as usize] = bus.data;
+            }
+            if ctrl.sync() {
+                break;
+            }
+        }
+        if cpu.pc() == prev_pc {
+            break;
+        }
+    }
+    let now = now.elapsed();
+
+    println!("MHz: {}", 96561319.0 / (total_time(now) * 1000000.0));
+}
+
+fn total_time(d: Duration) -> f64 {
+    d.as_secs() as f64 + d.subsec_nanos() as f64 * 1e-9
+}

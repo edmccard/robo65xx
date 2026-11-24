@@ -227,7 +227,7 @@ pub struct CPU {
     // The stack pointer.
     sp: u8,
     // The instruction register.
-    op: u8,
+    op: u32,
     // True if irq was active on the previous cycle
     irq_pending: bool,
     // True if nmi has crossed from inactive to active.
@@ -301,7 +301,7 @@ impl CPU {
     }
 
     pub fn op(&self) -> u8 {
-        self.op
+        self.op as u8
     }
 
     pub fn tick<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
@@ -312,7 +312,7 @@ impl CPU {
             if self.intg {
                 self.op = 0x00;
             } else {
-                self.op = bus.data;
+                self.op = bus.data as u32;
                 self.pc = self.pc.wrapping_add(1);
             }
             self.op_cycle = 0;
@@ -1286,6 +1286,7 @@ impl CPU {
                 bus.read(cpu.pc); // dummy read
             }
             1 => {
+                cpu.pc = cpu.pc.wrapping_add(1);
                 if res {
                     cpu.read_sp(bus); // dummy read
                 } else {
