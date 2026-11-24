@@ -329,7 +329,7 @@ impl CPU {
             self.op_cycle += 1;
         }
 
-        exec(self, bus, ctrl);
+        nmos::new_exec(self.op << 3 | self.op_cycle, self, bus, ctrl);
 
         self.irq_pending = ctrl.irq;
         if ctrl.nmi {
