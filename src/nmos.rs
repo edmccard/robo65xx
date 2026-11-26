@@ -2,278 +2,6 @@
 
 use super::*;
 
-#[inline(always)]
-pub fn exec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-    match cpu.op as u8 {
-        0x00 => CPU::brk(cpu, bus, ctrl),
-        0x01 => CPU::izx_alu(CPU::ora, cpu, bus, ctrl),
-        0x02 => CPU::kil(cpu, bus, ctrl),
-        0x03 => CPU::izx_rmw(CPU::slo, cpu, bus, ctrl),
-        0x04 => CPU::zp_alu(CPU::nop, cpu, bus, ctrl),
-        0x05 => CPU::zp_alu(CPU::ora, cpu, bus, ctrl),
-        0x06 => CPU::zp_rmw(CPU::asl, cpu, bus, ctrl),
-        0x07 => CPU::zp_rmw(CPU::slo, cpu, bus, ctrl),
-        0x08 => CPU::php(cpu, bus, ctrl),
-        0x09 => CPU::imm_alu(CPU::ora, cpu, bus, ctrl),
-        0x0a => CPU::implicit(|c| c.a = CPU::asl(c.a, c), cpu, bus, ctrl),
-        0x0b => CPU::imm_alu(CPU::anc, cpu, bus, ctrl),
-        0x0c => CPU::abs_alu(CPU::nop, cpu, bus, ctrl),
-        0x0d => CPU::abs_alu(CPU::ora, cpu, bus, ctrl),
-        0x0e => CPU::abs_rmw(CPU::asl, cpu, bus, ctrl),
-        0x0f => CPU::abs_rmw(CPU::slo, cpu, bus, ctrl),
-        0x10 => CPU::branch(!cpu.flags.n(), cpu, bus, ctrl),
-        0x11 => CPU::izy_alu(CPU::ora, cpu, bus, ctrl),
-        0x12 => CPU::kil(cpu, bus, ctrl),
-        0x13 => CPU::izy_rmw(CPU::slo, cpu, bus, ctrl),
-        0x14 => CPU::zpi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x15 => CPU::zpi_alu(cpu.x, CPU::ora, cpu, bus, ctrl),
-        0x16 => CPU::zpi_rmw(cpu.x, CPU::asl, cpu, bus, ctrl),
-        0x17 => CPU::zpi_rmw(cpu.x, CPU::slo, cpu, bus, ctrl),
-        0x18 => CPU::implicit(|c| c.flags.update_c(false), cpu, bus, ctrl),
-        0x19 => CPU::abi_alu(cpu.y, CPU::ora, cpu, bus, ctrl),
-        0x1a => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0x1b => CPU::abi_rmw(cpu.y, CPU::slo, cpu, bus, ctrl),
-        0x1c => CPU::abi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x1d => CPU::abi_alu(cpu.x, CPU::ora, cpu, bus, ctrl),
-        0x1e => CPU::abi_rmw(cpu.x, CPU::asl, cpu, bus, ctrl),
-        0x1f => CPU::abi_rmw(cpu.x, CPU::slo, cpu, bus, ctrl),
-        0x20 => CPU::jsr(cpu, bus, ctrl),
-        0x21 => CPU::izx_alu(CPU::and, cpu, bus, ctrl),
-        0x22 => CPU::kil(cpu, bus, ctrl),
-        0x23 => CPU::izx_rmw(CPU::rla, cpu, bus, ctrl),
-        0x24 => CPU::zp_alu(CPU::bit, cpu, bus, ctrl),
-        0x25 => CPU::zp_alu(CPU::and, cpu, bus, ctrl),
-        0x26 => CPU::zp_rmw(CPU::rol, cpu, bus, ctrl),
-        0x27 => CPU::zp_rmw(CPU::rla, cpu, bus, ctrl),
-        0x28 => CPU::plp(cpu, bus, ctrl),
-        0x29 => CPU::imm_alu(CPU::and, cpu, bus, ctrl),
-        0x2a => CPU::implicit(|c| c.a = CPU::rol(c.a, c), cpu, bus, ctrl),
-        0x2b => CPU::imm_alu(CPU::anc, cpu, bus, ctrl),
-        0x2c => CPU::abs_alu(CPU::bit, cpu, bus, ctrl),
-        0x2d => CPU::abs_alu(CPU::and, cpu, bus, ctrl),
-        0x2e => CPU::abs_rmw(CPU::rol, cpu, bus, ctrl),
-        0x2f => CPU::abs_rmw(CPU::rla, cpu, bus, ctrl),
-        0x30 => CPU::branch(cpu.flags.n(), cpu, bus, ctrl),
-        0x31 => CPU::izy_alu(CPU::and, cpu, bus, ctrl),
-        0x32 => CPU::kil(cpu, bus, ctrl),
-        0x33 => CPU::izy_rmw(CPU::rla, cpu, bus, ctrl),
-        0x34 => CPU::zpi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x35 => CPU::zpi_alu(cpu.x, CPU::and, cpu, bus, ctrl),
-        0x36 => CPU::zpi_rmw(cpu.x, CPU::rol, cpu, bus, ctrl),
-        0x37 => CPU::zpi_rmw(cpu.x, CPU::rla, cpu, bus, ctrl),
-        0x38 => CPU::implicit(|c| c.flags.update_c(true), cpu, bus, ctrl),
-        0x39 => CPU::abi_alu(cpu.y, CPU::and, cpu, bus, ctrl),
-        0x3a => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0x3b => CPU::abi_rmw(cpu.y, CPU::rla, cpu, bus, ctrl),
-        0x3c => CPU::abi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x3d => CPU::abi_alu(cpu.x, CPU::and, cpu, bus, ctrl),
-        0x3e => CPU::abi_rmw(cpu.x, CPU::rol, cpu, bus, ctrl),
-        0x3f => CPU::abi_rmw(cpu.x, CPU::rla, cpu, bus, ctrl),
-        0x40 => CPU::rti(cpu, bus, ctrl),
-        0x41 => CPU::izx_alu(CPU::eor, cpu, bus, ctrl),
-        0x42 => CPU::kil(cpu, bus, ctrl),
-        0x43 => CPU::izx_rmw(CPU::sre, cpu, bus, ctrl),
-        0x44 => CPU::zp_alu(CPU::nop, cpu, bus, ctrl),
-        0x45 => CPU::zp_alu(CPU::eor, cpu, bus, ctrl),
-        0x46 => CPU::zp_rmw(CPU::lsr, cpu, bus, ctrl),
-        0x47 => CPU::zp_rmw(CPU::sre, cpu, bus, ctrl),
-        0x48 => CPU::pha(cpu, bus, ctrl),
-        0x49 => CPU::imm_alu(CPU::eor, cpu, bus, ctrl),
-        0x4a => CPU::implicit(|c| c.a = CPU::lsr(c.a, c), cpu, bus, ctrl),
-        0x4b => CPU::imm_alu(
-            |v: u32, c: &mut CPU| c.a = CPU::lsr(c.a & v, c),
-            cpu,
-            bus,
-            ctrl,
-        ),
-        0x4c => CPU::jmp(cpu, bus, ctrl),
-        0x4d => CPU::abs_alu(CPU::eor, cpu, bus, ctrl),
-        0x4e => CPU::abs_rmw(CPU::lsr, cpu, bus, ctrl),
-        0x4f => CPU::abs_rmw(CPU::sre, cpu, bus, ctrl),
-        0x50 => CPU::branch(!cpu.flags.v(), cpu, bus, ctrl),
-        0x51 => CPU::izy_alu(CPU::eor, cpu, bus, ctrl),
-        0x52 => CPU::kil(cpu, bus, ctrl),
-        0x53 => CPU::izy_rmw(CPU::sre, cpu, bus, ctrl),
-        0x54 => CPU::zpi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x55 => CPU::zpi_alu(cpu.x, CPU::eor, cpu, bus, ctrl),
-        0x56 => CPU::zpi_rmw(cpu.x, CPU::lsr, cpu, bus, ctrl),
-        0x57 => CPU::zpi_rmw(cpu.x, CPU::sre, cpu, bus, ctrl),
-        0x58 => CPU::implicit(|c| c.flags.update_i(false), cpu, bus, ctrl),
-        0x59 => CPU::abi_alu(cpu.y, CPU::eor, cpu, bus, ctrl),
-        0x5a => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0x5b => CPU::abi_rmw(cpu.y, CPU::sre, cpu, bus, ctrl),
-        0x5c => CPU::abi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x5d => CPU::abi_alu(cpu.x, CPU::eor, cpu, bus, ctrl),
-        0x5e => CPU::abi_rmw(cpu.x, CPU::lsr, cpu, bus, ctrl),
-        0x5f => CPU::abi_rmw(cpu.x, CPU::sre, cpu, bus, ctrl),
-        0x60 => CPU::rts(cpu, bus, ctrl),
-        0x61 => CPU::izx_alu(CPU::adc, cpu, bus, ctrl),
-        0x62 => CPU::kil(cpu, bus, ctrl),
-        0x63 => CPU::izx_rmw(CPU::rra, cpu, bus, ctrl),
-        0x64 => CPU::zp_alu(CPU::nop, cpu, bus, ctrl),
-        0x65 => CPU::zp_alu(CPU::adc, cpu, bus, ctrl),
-        0x66 => CPU::zp_rmw(CPU::ror, cpu, bus, ctrl),
-        0x67 => CPU::zp_rmw(CPU::rra, cpu, bus, ctrl),
-        0x68 => CPU::pla(cpu, bus, ctrl),
-        0x69 => CPU::imm_alu(CPU::adc, cpu, bus, ctrl),
-        0x6a => CPU::implicit(|c| c.a = CPU::ror(c.a, c), cpu, bus, ctrl),
-        0x6b => CPU::imm_alu(CPU::arr, cpu, bus, ctrl),
-        0x6c => CPU::jmp_ind(cpu, bus, ctrl),
-        0x6d => CPU::abs_alu(CPU::adc, cpu, bus, ctrl),
-        0x6e => CPU::abs_rmw(CPU::ror, cpu, bus, ctrl),
-        0x6f => CPU::abs_rmw(CPU::rra, cpu, bus, ctrl),
-        0x70 => CPU::branch(cpu.flags.v(), cpu, bus, ctrl),
-        0x71 => CPU::izy_alu(CPU::adc, cpu, bus, ctrl),
-        0x72 => CPU::kil(cpu, bus, ctrl),
-        0x73 => CPU::izy_rmw(CPU::rra, cpu, bus, ctrl),
-        0x74 => CPU::zpi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x75 => CPU::zpi_alu(cpu.x, CPU::adc, cpu, bus, ctrl),
-        0x76 => CPU::zpi_rmw(cpu.x, CPU::ror, cpu, bus, ctrl),
-        0x77 => CPU::zpi_rmw(cpu.x, CPU::rra, cpu, bus, ctrl),
-        0x78 => CPU::implicit(|c| c.flags.update_i(true), cpu, bus, ctrl),
-        0x79 => CPU::abi_alu(cpu.y, CPU::adc, cpu, bus, ctrl),
-        0x7a => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0x7b => CPU::abi_rmw(cpu.y, CPU::rra, cpu, bus, ctrl),
-        0x7c => CPU::abi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0x7d => CPU::abi_alu(cpu.x, CPU::adc, cpu, bus, ctrl),
-        0x7e => CPU::abi_rmw(cpu.x, CPU::ror, cpu, bus, ctrl),
-        0x7f => CPU::abi_rmw(cpu.x, CPU::rra, cpu, bus, ctrl),
-        0x80 => CPU::imm_alu(CPU::nop, cpu, bus, ctrl),
-        0x81 => CPU::izx_store(cpu.a, cpu, bus, ctrl),
-        0x82 => CPU::imm_alu(CPU::nop, cpu, bus, ctrl),
-        0x83 => CPU::izx_store(cpu.a & cpu.x, cpu, bus, ctrl),
-        0x84 => CPU::zp_store(cpu.y, cpu, bus, ctrl),
-        0x85 => CPU::zp_store(cpu.a, cpu, bus, ctrl),
-        0x86 => CPU::zp_store(cpu.x, cpu, bus, ctrl),
-        0x87 => CPU::zp_store(cpu.a & cpu.x, cpu, bus, ctrl),
-        0x88 => CPU::implicit(|c| c.y = CPU::dec(c.y, c), cpu, bus, ctrl),
-        0x89 => CPU::imm_alu(CPU::nop, cpu, bus, ctrl),
-        0x8a => CPU::implicit(|c| CPU::lda(c.x, c), cpu, bus, ctrl),
-        0x8b => CPU::imm_alu(CPU::xaa, cpu, bus, ctrl),
-        0x8c => CPU::abs_store(cpu.y, cpu, bus, ctrl),
-        0x8d => CPU::abs_store(cpu.a, cpu, bus, ctrl),
-        0x8e => CPU::abs_store(cpu.x, cpu, bus, ctrl),
-        0x8f => CPU::abs_store(cpu.a & cpu.x, cpu, bus, ctrl),
-        0x90 => CPU::branch(!cpu.flags.c(), cpu, bus, ctrl),
-        0x91 => CPU::izy_store(cpu.a, cpu, bus, ctrl),
-        0x92 => CPU::kil(cpu, bus, ctrl),
-        0x93 => CPU::ahx_izy(cpu, bus, ctrl),
-        0x94 => CPU::zpi_store(cpu.x, cpu.y, cpu, bus, ctrl),
-        0x95 => CPU::zpi_store(cpu.x, cpu.a, cpu, bus, ctrl),
-        0x96 => CPU::zpi_store(cpu.y, cpu.x, cpu, bus, ctrl),
-        0x97 => CPU::zpi_store(cpu.y, cpu.a & cpu.x, cpu, bus, ctrl),
-        0x98 => CPU::implicit(|c| CPU::lda(c.y, c), cpu, bus, ctrl),
-        0x99 => CPU::abi_store(cpu.y, cpu.a, cpu, bus, ctrl),
-        0x9a => CPU::implicit(|c| c.sp = c.x, cpu, bus, ctrl),
-        0x9b => CPU::tas(cpu, bus, ctrl),
-        0x9c => CPU::shy(cpu, bus, ctrl),
-        0x9d => CPU::abi_store(cpu.x, cpu.a, cpu, bus, ctrl),
-        0x9e => CPU::shx(cpu, bus, ctrl),
-        0x9f => CPU::ahx_abi(cpu, bus, ctrl),
-        0xa0 => CPU::imm_alu(CPU::ldy, cpu, bus, ctrl),
-        0xa1 => CPU::izx_alu(CPU::lda, cpu, bus, ctrl),
-        0xa2 => CPU::imm_alu(CPU::ldx, cpu, bus, ctrl),
-        0xa3 => CPU::izx_alu(CPU::lax, cpu, bus, ctrl),
-        0xa4 => CPU::zp_alu(CPU::ldy, cpu, bus, ctrl),
-        0xa5 => CPU::zp_alu(CPU::lda, cpu, bus, ctrl),
-        0xa6 => CPU::zp_alu(CPU::ldx, cpu, bus, ctrl),
-        0xa7 => CPU::zp_alu(CPU::lax, cpu, bus, ctrl),
-        0xa8 => CPU::implicit(|c| CPU::ldy(c.a, c), cpu, bus, ctrl),
-        0xa9 => CPU::imm_alu(CPU::lda, cpu, bus, ctrl),
-        0xaa => CPU::implicit(|c| CPU::ldx(c.a, c), cpu, bus, ctrl),
-        0xab => CPU::imm_alu(
-            |v: u32, c: &mut CPU| CPU::lax((c.a | 0xee) & v, c),
-            cpu,
-            bus,
-            ctrl,
-        ),
-        0xac => CPU::abs_alu(CPU::ldy, cpu, bus, ctrl),
-        0xad => CPU::abs_alu(CPU::lda, cpu, bus, ctrl),
-        0xae => CPU::abs_alu(CPU::ldx, cpu, bus, ctrl),
-        0xaf => CPU::abs_alu(CPU::lax, cpu, bus, ctrl),
-        0xb0 => CPU::branch(cpu.flags.c(), cpu, bus, ctrl),
-        0xb1 => CPU::izy_alu(CPU::lda, cpu, bus, ctrl),
-        0xb2 => CPU::kil(cpu, bus, ctrl),
-        0xb3 => CPU::izy_alu(CPU::lax, cpu, bus, ctrl),
-        0xb4 => CPU::zpi_alu(cpu.x, CPU::ldy, cpu, bus, ctrl),
-        0xb5 => CPU::zpi_alu(cpu.x, CPU::lda, cpu, bus, ctrl),
-        0xb6 => CPU::zpi_alu(cpu.y, CPU::ldx, cpu, bus, ctrl),
-        0xb7 => CPU::zpi_alu(cpu.y, CPU::lax, cpu, bus, ctrl),
-        0xb8 => CPU::implicit(|c| c.flags.update_v(false), cpu, bus, ctrl),
-        0xb9 => CPU::abi_alu(cpu.y, CPU::lda, cpu, bus, ctrl),
-        0xba => CPU::implicit(|c| CPU::ldx(c.sp, c), cpu, bus, ctrl),
-        0xbb => CPU::abi_alu(cpu.y, CPU::las, cpu, bus, ctrl),
-        0xbc => CPU::abi_alu(cpu.x, CPU::ldy, cpu, bus, ctrl),
-        0xbd => CPU::abi_alu(cpu.x, CPU::lda, cpu, bus, ctrl),
-        0xbe => CPU::abi_alu(cpu.y, CPU::ldx, cpu, bus, ctrl),
-        0xbf => CPU::abi_alu(cpu.y, CPU::lax, cpu, bus, ctrl),
-        0xc0 => CPU::imm_alu(CPU::cpy, cpu, bus, ctrl),
-        0xc1 => CPU::izx_alu(CPU::cmp, cpu, bus, ctrl),
-        0xc2 => CPU::imm_alu(CPU::nop, cpu, bus, ctrl),
-        0xc3 => CPU::izx_rmw(CPU::dcp, cpu, bus, ctrl),
-        0xc4 => CPU::zp_alu(CPU::cpy, cpu, bus, ctrl),
-        0xc5 => CPU::zp_alu(CPU::cmp, cpu, bus, ctrl),
-        0xc6 => CPU::zp_rmw(CPU::dec, cpu, bus, ctrl),
-        0xc7 => CPU::zp_rmw(CPU::dcp, cpu, bus, ctrl),
-        0xc8 => CPU::implicit(|c| c.y = CPU::inc(c.y, c), cpu, bus, ctrl),
-        0xc9 => CPU::imm_alu(CPU::cmp, cpu, bus, ctrl),
-        0xca => CPU::implicit(|c| c.x = CPU::dec(c.x, c), cpu, bus, ctrl),
-        0xcb => CPU::imm_alu(CPU::sbx, cpu, bus, ctrl),
-        0xcc => CPU::abs_alu(CPU::cpy, cpu, bus, ctrl),
-        0xcd => CPU::abs_alu(CPU::cmp, cpu, bus, ctrl),
-        0xce => CPU::abs_rmw(CPU::dec, cpu, bus, ctrl),
-        0xcf => CPU::abs_rmw(CPU::dcp, cpu, bus, ctrl),
-        0xd0 => CPU::branch(!cpu.flags.z(), cpu, bus, ctrl),
-        0xd1 => CPU::izy_alu(CPU::cmp, cpu, bus, ctrl),
-        0xd2 => CPU::kil(cpu, bus, ctrl),
-        0xd3 => CPU::izy_rmw(CPU::dcp, cpu, bus, ctrl),
-        0xd4 => CPU::zpi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0xd5 => CPU::zpi_alu(cpu.x, CPU::cmp, cpu, bus, ctrl),
-        0xd6 => CPU::zpi_rmw(cpu.x, CPU::dec, cpu, bus, ctrl),
-        0xd7 => CPU::zpi_rmw(cpu.x, CPU::dcp, cpu, bus, ctrl),
-        0xd8 => CPU::implicit(|c| c.flags.update_d(false), cpu, bus, ctrl),
-        0xd9 => CPU::abi_alu(cpu.y, CPU::cmp, cpu, bus, ctrl),
-        0xda => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0xdb => CPU::abi_rmw(cpu.y, CPU::dcp, cpu, bus, ctrl),
-        0xdc => CPU::abi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0xdd => CPU::abi_alu(cpu.x, CPU::cmp, cpu, bus, ctrl),
-        0xde => CPU::abi_rmw(cpu.x, CPU::dec, cpu, bus, ctrl),
-        0xdf => CPU::abi_rmw(cpu.x, CPU::dcp, cpu, bus, ctrl),
-        0xe0 => CPU::imm_alu(CPU::cpx, cpu, bus, ctrl),
-        0xe1 => CPU::izx_alu(CPU::sbc, cpu, bus, ctrl),
-        0xe2 => CPU::imm_alu(CPU::nop, cpu, bus, ctrl),
-        0xe3 => CPU::izx_rmw(CPU::isc, cpu, bus, ctrl),
-        0xe4 => CPU::zp_alu(CPU::cpx, cpu, bus, ctrl),
-        0xe5 => CPU::zp_alu(CPU::sbc, cpu, bus, ctrl),
-        0xe6 => CPU::zp_rmw(CPU::inc, cpu, bus, ctrl),
-        0xe7 => CPU::zp_rmw(CPU::isc, cpu, bus, ctrl),
-        0xe8 => CPU::implicit(|c| c.x = CPU::inc(c.x, c), cpu, bus, ctrl),
-        0xe9 => CPU::imm_alu(CPU::sbc, cpu, bus, ctrl),
-        0xea => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0xeb => CPU::imm_alu(CPU::sbc, cpu, bus, ctrl),
-        0xec => CPU::abs_alu(CPU::cpx, cpu, bus, ctrl),
-        0xed => CPU::abs_alu(CPU::sbc, cpu, bus, ctrl),
-        0xee => CPU::abs_rmw(CPU::inc, cpu, bus, ctrl),
-        0xef => CPU::abs_rmw(CPU::isc, cpu, bus, ctrl),
-        0xf0 => CPU::branch(cpu.flags.z(), cpu, bus, ctrl),
-        0xf1 => CPU::izy_alu(CPU::sbc, cpu, bus, ctrl),
-        0xf2 => CPU::kil(cpu, bus, ctrl),
-        0xf3 => CPU::izy_rmw(CPU::isc, cpu, bus, ctrl),
-        0xf4 => CPU::zpi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0xf5 => CPU::zpi_alu(cpu.x, CPU::sbc, cpu, bus, ctrl),
-        0xf6 => CPU::zpi_rmw(cpu.x, CPU::inc, cpu, bus, ctrl),
-        0xf7 => CPU::zpi_rmw(cpu.x, CPU::isc, cpu, bus, ctrl),
-        0xf8 => CPU::implicit(|c| c.flags.update_d(true), cpu, bus, ctrl),
-        0xf9 => CPU::abi_alu(cpu.y, CPU::sbc, cpu, bus, ctrl),
-        0xfa => CPU::implicit(|_| {}, cpu, bus, ctrl),
-        0xfb => CPU::abi_rmw(cpu.y, CPU::isc, cpu, bus, ctrl),
-        0xfc => CPU::abi_alu(cpu.x, CPU::nop, cpu, bus, ctrl),
-        0xfd => CPU::abi_alu(cpu.x, CPU::sbc, cpu, bus, ctrl),
-        0xfe => CPU::abi_rmw(cpu.x, CPU::inc, cpu, bus, ctrl),
-        0xff => CPU::abi_rmw(cpu.x, CPU::isc, cpu, bus, ctrl),
-    }
-}
-
 const OP_00_0: u32 = 0;
 const OP_00_1: u32 = 1;
 const OP_00_2: u32 = 2;
@@ -2323,5814 +2051,2055 @@ const OP_ff_5: u32 = 2045;
 const OP_ff_6: u32 = 2046;
 const OP_ff_7: u32 = 2047;
 
-pub fn new_exec(op_cyc: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+pub fn exec(op_cyc: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
     match op_cyc {
-        OP_00_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_00_1 => {
-            cpu.pc = cpu.pc.wrapping_add(1);
-            let res = ctrl.res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-            if res {
-                cpu.read_sp(bus); // dummy read
-            } else {
-                cpu.write_sp(bus, (cpu.pc >> 8) & 0xff);
-            }
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-        }
-        OP_00_2 => {
-            let res = ctrl.res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-            if res {
-                cpu.read_sp(bus); // dummy read
-            } else {
-                cpu.write_sp(bus, cpu.pc & 0xff);
-            }
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-        }
-        OP_00_3 => {
-            let res = ctrl.res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-            // ??? is this here or at end of prev cycle?
-            if res {
-                cpu.vector = 0xfffc;
-            } else if cpu.nmi_pending || ctrl.nmi {
-                cpu.vector = 0xfffa;
-            } else {
-                cpu.vector = 0xfffe;
-            }
-
-            if res {
-                cpu.read_sp(bus); // dummy read
-            } else if cpu.intg {
-                cpu.write_sp(bus, cpu.flags.0 & 0b1110_1111);
-            } else {
-                cpu.write_sp(bus, cpu.flags.0 | 0b0011_0000);
-            }
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-        }
-        OP_00_4 => {
-            bus.read(cpu.vector); // low byte of target
-
-            // ??? is this here or at start of next cycle?
-            cpu.flags.update_i(true);
-            ctrl.res = false;
-            cpu.intg = false;
-        }
-        OP_00_5 => {
-            let vec_lo = bus.data;
-            bus.read(cpu.vector.wrapping_add(1)); // high byte of target
-            cpu.vector = vec_lo;
-        }
-        OP_00_6 => {
-            cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_00_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_00_1 => CPU::brk_1(cpu, bus, ctrl),
+        OP_00_2 => CPU::brk_2(cpu, bus, ctrl),
+        OP_00_3 => CPU::brk_3(cpu, bus, ctrl),
+        OP_00_4 => CPU::brk_4(cpu, bus, ctrl),
+        OP_00_5 => CPU::brk_5(cpu, bus, ctrl),
+        OP_00_6 => CPU::jump_indirect(cpu, bus, ctrl),
         OP_00_7 => assert!(false),
-        OP_01_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_01_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_01_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_01_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_01_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_01_5 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_01_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_01_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_01_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_01_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_01_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_01_5 => CPU::op_ora(cpu, bus, ctrl),
         OP_01_6 => assert!(false),
         OP_01_7 => assert!(false),
-        OP_02_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_02_1 => {
-            bus.read(0xffff);
-        }
-        OP_02_2 => {
-            bus.read(0xfffe);
-        }
-        OP_02_3 => {
-            bus.read(0xfffe);
-        }
-        OP_02_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_02_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_02_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_02_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_02_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_02_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_02_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_02_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_02_6 => assert!(false),
         OP_02_7 => assert!(false),
-        OP_03_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_03_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_03_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_03_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_03_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_03_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_03_6 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_03_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_04_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_04_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_04_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_03_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_03_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_03_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_03_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_03_4 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_03_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_03_6 => CPU::op_slo(cpu, bus, ctrl),
+        OP_03_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_04_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_04_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_04_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_04_3 => assert!(false),
         OP_04_4 => assert!(false),
         OP_04_5 => assert!(false),
         OP_04_6 => assert!(false),
         OP_04_7 => assert!(false),
-        OP_05_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_05_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_05_2 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_05_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_05_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_05_2 => CPU::op_ora(cpu, bus, ctrl),
         OP_05_3 => assert!(false),
         OP_05_4 => assert!(false),
         OP_05_5 => assert!(false),
         OP_05_6 => assert!(false),
         OP_05_7 => assert!(false),
-        OP_06_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_06_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_06_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_06_3 => {
-            let data = CPU::asl(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_06_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_06_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_06_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_06_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_06_3 => CPU::op_asl(cpu, bus, ctrl),
+        OP_06_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_06_5 => assert!(false),
         OP_06_6 => assert!(false),
         OP_06_7 => assert!(false),
-        OP_07_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_07_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_07_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_07_3 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_07_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_07_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_07_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_07_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_07_3 => CPU::op_slo(cpu, bus, ctrl),
+        OP_07_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_07_5 => assert!(false),
         OP_07_6 => assert!(false),
         OP_07_7 => assert!(false),
-        OP_08_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_08_1 => {
-            cpu.write_sp(bus, cpu.flags.0 | 0b0011_0000);
-            cpu.poll_intg(ctrl);
-        }
-        OP_08_2 => {
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_08_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_08_1 => CPU::op_php(cpu, bus, ctrl),
+        OP_08_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_08_3 => assert!(false),
         OP_08_4 => assert!(false),
         OP_08_5 => assert!(false),
         OP_08_6 => assert!(false),
         OP_08_7 => assert!(false),
-        OP_09_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_09_1 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_09_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_09_1 => CPU::op_ora(cpu, bus, ctrl),
         OP_09_2 => assert!(false),
         OP_09_3 => assert!(false),
         OP_09_4 => assert!(false),
         OP_09_5 => assert!(false),
         OP_09_6 => assert!(false),
         OP_09_7 => assert!(false),
-        OP_0a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_0a_1 => {
-            cpu.a = CPU::asl(cpu.a, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_0a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_0a_1 => CPU::op_asl_a(cpu, bus, ctrl),
         OP_0a_2 => assert!(false),
         OP_0a_3 => assert!(false),
         OP_0a_4 => assert!(false),
         OP_0a_5 => assert!(false),
         OP_0a_6 => assert!(false),
         OP_0a_7 => assert!(false),
-        OP_0b_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_0b_1 => {
-            CPU::anc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_0b_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_0b_1 => CPU::op_anc(cpu, bus, ctrl),
         OP_0b_2 => assert!(false),
         OP_0b_3 => assert!(false),
         OP_0b_4 => assert!(false),
         OP_0b_5 => assert!(false),
         OP_0b_6 => assert!(false),
         OP_0b_7 => assert!(false),
-        OP_0c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0c_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_0c_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_0c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_0c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_0c_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_0c_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_0c_4 => assert!(false),
         OP_0c_5 => assert!(false),
         OP_0c_6 => assert!(false),
         OP_0c_7 => assert!(false),
-        OP_0d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0d_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_0d_3 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_0d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_0d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_0d_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_0d_3 => CPU::op_ora(cpu, bus, ctrl),
         OP_0d_4 => assert!(false),
         OP_0d_5 => assert!(false),
         OP_0d_6 => assert!(false),
         OP_0d_7 => assert!(false),
-        OP_0e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0e_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_0e_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_0e_4 => {
-            let data = CPU::asl(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_0e_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_0e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_0e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_0e_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_0e_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_0e_4 => CPU::op_asl(cpu, bus, ctrl),
+        OP_0e_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_0e_6 => assert!(false),
         OP_0e_7 => assert!(false),
-        OP_0f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_0f_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_0f_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_0f_4 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_0f_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_0f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_0f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_0f_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_0f_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_0f_4 => CPU::op_slo(cpu, bus, ctrl),
+        OP_0f_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_0f_6 => assert!(false),
         OP_0f_7 => assert!(false),
-        OP_10_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_10_1 => {
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if cpu.flags.n() {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_10_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_10_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_10_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_10_1 => CPU::bpl(cpu, bus, ctrl),
+        OP_10_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_10_3 => CPU::jump(cpu, bus, ctrl),
         OP_10_4 => assert!(false),
         OP_10_5 => assert!(false),
         OP_10_6 => assert!(false),
         OP_10_7 => assert!(false),
-        OP_11_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_11_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_11_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_11_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_11_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_11_5 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_11_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_11_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_11_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_11_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_11_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_11_5 => CPU::op_ora(cpu, bus, ctrl),
         OP_11_6 => assert!(false),
         OP_11_7 => assert!(false),
-        OP_12_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_12_1 => {
-            bus.read(0xffff);
-        }
-        OP_12_2 => {
-            bus.read(0xfffe);
-        }
-        OP_12_3 => {
-            bus.read(0xfffe);
-        }
-        OP_12_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_12_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_12_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_12_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_12_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_12_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_12_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_12_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_12_6 => assert!(false),
         OP_12_7 => assert!(false),
-        OP_13_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_13_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_13_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_13_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_13_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_13_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_13_6 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_13_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_14_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_14_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_14_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_14_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_13_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_13_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_13_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_13_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_13_4 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_13_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_13_6 => CPU::op_slo(cpu, bus, ctrl),
+        OP_13_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_14_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_14_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_14_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_14_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_14_4 => assert!(false),
         OP_14_5 => assert!(false),
         OP_14_6 => assert!(false),
         OP_14_7 => assert!(false),
-        OP_15_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_15_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_15_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_15_3 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_15_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_15_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_15_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_15_3 => CPU::op_ora(cpu, bus, ctrl),
         OP_15_4 => assert!(false),
         OP_15_5 => assert!(false),
         OP_15_6 => assert!(false),
         OP_15_7 => assert!(false),
-        OP_16_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_16_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_16_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_16_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_16_4 => {
-            let data = CPU::asl(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_16_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_16_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_16_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_16_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_16_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_16_4 => CPU::op_asl(cpu, bus, ctrl),
+        OP_16_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_16_6 => assert!(false),
         OP_16_7 => assert!(false),
-        OP_17_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_17_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_17_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_17_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_17_4 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_17_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_17_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_17_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_17_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_17_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_17_4 => CPU::op_slo(cpu, bus, ctrl),
+        OP_17_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_17_6 => assert!(false),
         OP_17_7 => assert!(false),
-        OP_18_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_18_1 => {
-            cpu.flags.update_c(false);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_18_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_18_1 => CPU::op_clc(cpu, bus, ctrl),
         OP_18_2 => assert!(false),
         OP_18_3 => assert!(false),
         OP_18_4 => assert!(false),
         OP_18_5 => assert!(false),
         OP_18_6 => assert!(false),
         OP_18_7 => assert!(false),
-        OP_19_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_19_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_19_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_19_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_19_4 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_19_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_19_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_19_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_19_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_19_4 => CPU::op_ora(cpu, bus, ctrl),
         OP_19_5 => assert!(false),
         OP_19_6 => assert!(false),
         OP_19_7 => assert!(false),
-        OP_1a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_1a_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_1a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_1a_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_1a_2 => assert!(false),
         OP_1a_3 => assert!(false),
         OP_1a_4 => assert!(false),
         OP_1a_5 => assert!(false),
         OP_1a_6 => assert!(false),
         OP_1a_7 => assert!(false),
-        OP_1b_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1b_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1b_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_1b_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_1b_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_1b_5 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_1b_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_1b_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_1b_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_1b_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_1b_3 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_1b_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_1b_5 => CPU::op_slo(cpu, bus, ctrl),
+        OP_1b_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_1b_7 => assert!(false),
-        OP_1c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1c_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.x);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-            }
-        }
-        OP_1c_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_1c_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_1c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_1c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_1c_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_1c_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_1c_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_1c_5 => assert!(false),
         OP_1c_6 => assert!(false),
         OP_1c_7 => assert!(false),
-        OP_1d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1d_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.x);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-            }
-        }
-        OP_1d_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_1d_4 => {
-            CPU::ora(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_1d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_1d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_1d_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_1d_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_1d_4 => CPU::op_ora(cpu, bus, ctrl),
         OP_1d_5 => assert!(false),
         OP_1d_6 => assert!(false),
         OP_1d_7 => assert!(false),
-        OP_1e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1e_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-        }
-        OP_1e_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-        }
-        OP_1e_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_1e_5 => {
-            let data = CPU::asl(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_1e_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_1e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_1e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_1e_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_1e_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_1e_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_1e_5 => CPU::op_asl(cpu, bus, ctrl),
+        OP_1e_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_1e_7 => assert!(false),
-        OP_1f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_1f_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-        }
-        OP_1f_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-        }
-        OP_1f_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_1f_5 => {
-            let data = CPU::slo(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_1f_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_1f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_1f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_1f_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_1f_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_1f_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_1f_5 => CPU::op_slo(cpu, bus, ctrl),
+        OP_1f_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_1f_7 => assert!(false),
-        OP_20_0 => {
-            bus.read(cpu.pc); // low byte of target
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_20_1 => {
-            cpu.vector = bus.data;
-            cpu.read_sp(bus); // dummy read
-        }
-        OP_20_2 => {
-            cpu.write_sp(bus, (cpu.pc >> 8) & 0xff);
-        }
-        OP_20_3 => {
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-            cpu.write_sp(bus, cpu.pc & 0xff);
-        }
-        OP_20_4 => {
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-            bus.read(cpu.pc); // high byte of target
-            cpu.poll_intg(ctrl);
-        }
-        OP_20_5 => {
-            cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_20_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_20_1 => CPU::sub_set_vec(cpu, bus, ctrl),
+        OP_20_2 => CPU::jsr_2(cpu, bus, ctrl),
+        OP_20_3 => CPU::jsr_3(cpu, bus, ctrl),
+        OP_20_4 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_20_5 => CPU::jump_indirect(cpu, bus, ctrl),
         OP_20_6 => assert!(false),
         OP_20_7 => assert!(false),
-        OP_21_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_21_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_21_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_21_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_21_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_21_5 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_21_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_21_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_21_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_21_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_21_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_21_5 => CPU::op_and(cpu, bus, ctrl),
         OP_21_6 => assert!(false),
         OP_21_7 => assert!(false),
-        OP_22_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_22_1 => {
-            bus.read(0xffff);
-        }
-        OP_22_2 => {
-            bus.read(0xfffe);
-        }
-        OP_22_3 => {
-            bus.read(0xfffe);
-        }
-        OP_22_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_22_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_22_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_22_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_22_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_22_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_22_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_22_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_22_6 => assert!(false),
         OP_22_7 => assert!(false),
-        OP_23_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_23_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_23_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_23_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_23_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_23_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_23_6 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_23_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_24_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_24_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_24_2 => {
-            CPU::bit(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_23_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_23_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_23_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_23_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_23_4 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_23_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_23_6 => CPU::op_rla(cpu, bus, ctrl),
+        OP_23_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_24_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_24_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_24_2 => CPU::op_bit(cpu, bus, ctrl),
         OP_24_3 => assert!(false),
         OP_24_4 => assert!(false),
         OP_24_5 => assert!(false),
         OP_24_6 => assert!(false),
         OP_24_7 => assert!(false),
-        OP_25_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_25_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_25_2 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_25_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_25_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_25_2 => CPU::op_and(cpu, bus, ctrl),
         OP_25_3 => assert!(false),
         OP_25_4 => assert!(false),
         OP_25_5 => assert!(false),
         OP_25_6 => assert!(false),
         OP_25_7 => assert!(false),
-        OP_26_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_26_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_26_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_26_3 => {
-            let data = CPU::rol(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_26_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_26_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_26_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_26_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_26_3 => CPU::op_rol(cpu, bus, ctrl),
+        OP_26_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_26_5 => assert!(false),
         OP_26_6 => assert!(false),
         OP_26_7 => assert!(false),
-        OP_27_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_27_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_27_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_27_3 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_27_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_27_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_27_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_27_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_27_3 => CPU::op_rla(cpu, bus, ctrl),
+        OP_27_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_27_5 => assert!(false),
         OP_27_6 => assert!(false),
         OP_27_7 => assert!(false),
-        OP_28_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_28_1 => {
-            cpu.read_sp(bus); // dummy read
-        }
-        OP_28_2 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.read_sp(bus); // data
-            cpu.poll_intg(ctrl);
-        }
-        OP_28_3 => {
-            cpu.flags.set_from(bus.data, 0b11111111);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_28_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_28_1 => CPU::pop(cpu, bus, ctrl),
+        OP_28_2 => CPU::pull(cpu, bus, ctrl),
+        OP_28_3 => CPU::op_plp(cpu, bus, ctrl),
         OP_28_4 => assert!(false),
         OP_28_5 => assert!(false),
         OP_28_6 => assert!(false),
         OP_28_7 => assert!(false),
-        OP_29_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_29_1 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_29_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_29_1 => CPU::op_and(cpu, bus, ctrl),
         OP_29_2 => assert!(false),
         OP_29_3 => assert!(false),
         OP_29_4 => assert!(false),
         OP_29_5 => assert!(false),
         OP_29_6 => assert!(false),
         OP_29_7 => assert!(false),
-        OP_2a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_2a_1 => {
-            cpu.a = CPU::rol(cpu.a, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_2a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_2a_1 => CPU::op_rol_a(cpu, bus, ctrl),
         OP_2a_2 => assert!(false),
         OP_2a_3 => assert!(false),
         OP_2a_4 => assert!(false),
         OP_2a_5 => assert!(false),
         OP_2a_6 => assert!(false),
         OP_2a_7 => assert!(false),
-        OP_2b_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_2b_1 => {
-            CPU::anc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_2b_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_2b_1 => CPU::op_anc(cpu, bus, ctrl),
         OP_2b_2 => assert!(false),
         OP_2b_3 => assert!(false),
         OP_2b_4 => assert!(false),
         OP_2b_5 => assert!(false),
         OP_2b_6 => assert!(false),
         OP_2b_7 => assert!(false),
-        OP_2c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2c_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_2c_3 => {
-            CPU::bit(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_2c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_2c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_2c_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_2c_3 => CPU::op_bit(cpu, bus, ctrl),
         OP_2c_4 => assert!(false),
         OP_2c_5 => assert!(false),
         OP_2c_6 => assert!(false),
         OP_2c_7 => assert!(false),
-        OP_2d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2d_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_2d_3 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_2d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_2d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_2d_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_2d_3 => CPU::op_and(cpu, bus, ctrl),
         OP_2d_4 => assert!(false),
         OP_2d_5 => assert!(false),
         OP_2d_6 => assert!(false),
         OP_2d_7 => assert!(false),
-        OP_2e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2e_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_2e_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_2e_4 => {
-            let data = CPU::rol(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_2e_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_2e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_2e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_2e_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_2e_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_2e_4 => CPU::op_rol(cpu, bus, ctrl),
+        OP_2e_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_2e_6 => assert!(false),
         OP_2e_7 => assert!(false),
-        OP_2f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_2f_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_2f_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_2f_4 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_2f_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_2f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_2f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_2f_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_2f_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_2f_4 => CPU::op_rla(cpu, bus, ctrl),
+        OP_2f_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_2f_6 => assert!(false),
         OP_2f_7 => assert!(false),
-        OP_30_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_30_1 => {
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if !cpu.flags.n() {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_30_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_30_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_30_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_30_1 => CPU::bmi(cpu, bus, ctrl),
+        OP_30_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_30_3 => CPU::jump(cpu, bus, ctrl),
         OP_30_4 => assert!(false),
         OP_30_5 => assert!(false),
         OP_30_6 => assert!(false),
         OP_30_7 => assert!(false),
-        OP_31_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_31_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_31_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_31_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_31_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_31_5 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_31_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_31_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_31_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_31_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_31_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_31_5 => CPU::op_and(cpu, bus, ctrl),
         OP_31_6 => assert!(false),
         OP_31_7 => assert!(false),
-        OP_32_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_32_1 => {
-            bus.read(0xffff);
-        }
-        OP_32_2 => {
-            bus.read(0xfffe);
-        }
-        OP_32_3 => {
-            bus.read(0xfffe);
-        }
-        OP_32_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_32_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_32_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_32_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_32_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_32_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_32_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_32_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_32_6 => assert!(false),
         OP_32_7 => assert!(false),
-        OP_33_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_33_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_33_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_33_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_33_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_33_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_33_6 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_33_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_34_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_34_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_34_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_34_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_33_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_33_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_33_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_33_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_33_4 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_33_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_33_6 => CPU::op_rla(cpu, bus, ctrl),
+        OP_33_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_34_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_34_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_34_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_34_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_34_4 => assert!(false),
         OP_34_5 => assert!(false),
         OP_34_6 => assert!(false),
         OP_34_7 => assert!(false),
-        OP_35_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_35_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_35_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_35_3 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_35_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_35_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_35_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_35_3 => CPU::op_and(cpu, bus, ctrl),
         OP_35_4 => assert!(false),
         OP_35_5 => assert!(false),
         OP_35_6 => assert!(false),
         OP_35_7 => assert!(false),
-        OP_36_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_36_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_36_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_36_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_36_4 => {
-            let data = CPU::rol(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_36_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_36_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_36_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_36_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_36_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_36_4 => CPU::op_rol(cpu, bus, ctrl),
+        OP_36_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_36_6 => assert!(false),
         OP_36_7 => assert!(false),
-        OP_37_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_37_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_37_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_37_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_37_4 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_37_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_37_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_37_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_37_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_37_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_37_4 => CPU::op_rla(cpu, bus, ctrl),
+        OP_37_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_37_6 => assert!(false),
         OP_37_7 => assert!(false),
-        OP_38_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_38_1 => {
-            cpu.flags.update_c(true);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_38_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_38_1 => CPU::op_sec(cpu, bus, ctrl),
         OP_38_2 => assert!(false),
         OP_38_3 => assert!(false),
         OP_38_4 => assert!(false),
         OP_38_5 => assert!(false),
         OP_38_6 => assert!(false),
         OP_38_7 => assert!(false),
-        OP_39_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_39_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_39_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_39_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_39_4 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_39_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_39_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_39_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_39_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_39_4 => CPU::op_and(cpu, bus, ctrl),
         OP_39_5 => assert!(false),
         OP_39_6 => assert!(false),
         OP_39_7 => assert!(false),
-        OP_3a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_3a_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_3a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_3a_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_3a_2 => assert!(false),
         OP_3a_3 => assert!(false),
         OP_3a_4 => assert!(false),
         OP_3a_5 => assert!(false),
         OP_3a_6 => assert!(false),
         OP_3a_7 => assert!(false),
-        OP_3b_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3b_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3b_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_3b_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_3b_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_3b_5 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_3b_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_3b_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_3b_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_3b_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_3b_3 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_3b_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_3b_5 => CPU::op_rla(cpu, bus, ctrl),
+        OP_3b_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_3b_7 => assert!(false),
-        OP_3c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3c_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.x);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-            }
-        }
-        OP_3c_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_3c_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_3c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_3c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_3c_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_3c_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_3c_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_3c_5 => assert!(false),
         OP_3c_6 => assert!(false),
         OP_3c_7 => assert!(false),
-        OP_3d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3d_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.x);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-            }
-        }
-        OP_3d_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_3d_4 => {
-            CPU::and(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_3d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_3d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_3d_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_3d_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_3d_4 => CPU::op_and(cpu, bus, ctrl),
         OP_3d_5 => assert!(false),
         OP_3d_6 => assert!(false),
         OP_3d_7 => assert!(false),
-        OP_3e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3e_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-        }
-        OP_3e_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-        }
-        OP_3e_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_3e_5 => {
-            let data = CPU::rol(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_3e_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_3e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_3e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_3e_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_3e_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_3e_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_3e_5 => CPU::op_rol(cpu, bus, ctrl),
+        OP_3e_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_3e_7 => assert!(false),
-        OP_3f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_3f_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.x)); // dummy read
-        }
-        OP_3f_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.x)); // operand
-        }
-        OP_3f_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_3f_5 => {
-            let data = CPU::rla(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_3f_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_3f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_3f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_3f_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_3f_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_3f_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_3f_5 => CPU::op_rla(cpu, bus, ctrl),
+        OP_3f_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_3f_7 => assert!(false),
-        OP_40_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_40_1 => {
-            cpu.read_sp(bus); // dummy read
-        }
-        OP_40_2 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.read_sp(bus);
-        }
-        OP_40_3 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.flags.set_from(bus.data, 0b11111111);
-            cpu.read_sp(bus); // low byte of return address
-        }
-        OP_40_4 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.vector = bus.data;
-            cpu.read_sp(bus); // high byte of return address
-            cpu.poll_intg(ctrl);
-        }
-        OP_40_5 => {
-            cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_40_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_40_1 => CPU::pop(cpu, bus, ctrl),
+        OP_40_2 => CPU::pop(cpu, bus, ctrl),
+        OP_40_3 => CPU::rti_3(cpu, bus, ctrl),
+        OP_40_4 => CPU::rti_4(cpu, bus, ctrl),
+        OP_40_5 => CPU::jump_indirect(cpu, bus, ctrl),
         OP_40_6 => assert!(false),
         OP_40_7 => assert!(false),
-        OP_41_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_41_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_41_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_41_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_41_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_41_5 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_41_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_41_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_41_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_41_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_41_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_41_5 => CPU::op_eor(cpu, bus, ctrl),
         OP_41_6 => assert!(false),
         OP_41_7 => assert!(false),
-        OP_42_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_42_1 => {
-            bus.read(0xffff);
-        }
-        OP_42_2 => {
-            bus.read(0xfffe);
-        }
-        OP_42_3 => {
-            bus.read(0xfffe);
-        }
-        OP_42_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_42_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_42_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_42_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_42_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_42_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_42_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_42_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_42_6 => assert!(false),
         OP_42_7 => assert!(false),
-        OP_43_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_43_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_43_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_43_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_43_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_43_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_43_6 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_43_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_44_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_44_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_44_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_43_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_43_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_43_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_43_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_43_4 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_43_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_43_6 => CPU::op_sre(cpu, bus, ctrl),
+        OP_43_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_44_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_44_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_44_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_44_3 => assert!(false),
         OP_44_4 => assert!(false),
         OP_44_5 => assert!(false),
         OP_44_6 => assert!(false),
         OP_44_7 => assert!(false),
-        OP_45_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_45_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_45_2 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_45_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_45_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_45_2 => CPU::op_eor(cpu, bus, ctrl),
         OP_45_3 => assert!(false),
         OP_45_4 => assert!(false),
         OP_45_5 => assert!(false),
         OP_45_6 => assert!(false),
         OP_45_7 => assert!(false),
-        OP_46_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_46_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_46_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_46_3 => {
-            let data = CPU::lsr(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_46_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_46_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_46_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_46_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_46_3 => CPU::op_lsr(cpu, bus, ctrl),
+        OP_46_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_46_5 => assert!(false),
         OP_46_6 => assert!(false),
         OP_46_7 => assert!(false),
-        OP_47_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_47_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_47_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_47_3 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_47_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_47_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_47_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_47_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_47_3 => CPU::op_sre(cpu, bus, ctrl),
+        OP_47_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_47_5 => assert!(false),
         OP_47_6 => assert!(false),
         OP_47_7 => assert!(false),
-        OP_48_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_48_1 => {
-            cpu.write_sp(bus, cpu.a);
-            cpu.poll_intg(ctrl);
-        }
-        OP_48_2 => {
-            cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_48_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_48_1 => CPU::op_pha(cpu, bus, ctrl),
+        OP_48_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_48_3 => assert!(false),
         OP_48_4 => assert!(false),
         OP_48_5 => assert!(false),
         OP_48_6 => assert!(false),
         OP_48_7 => assert!(false),
-        OP_49_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_49_1 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_49_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_49_1 => CPU::op_eor(cpu, bus, ctrl),
         OP_49_2 => assert!(false),
         OP_49_3 => assert!(false),
         OP_49_4 => assert!(false),
         OP_49_5 => assert!(false),
         OP_49_6 => assert!(false),
         OP_49_7 => assert!(false),
-        OP_4a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_4a_1 => {
-            cpu.a = CPU::lsr(cpu.a, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_4a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_4a_1 => CPU::op_lsr_a(cpu, bus, ctrl),
         OP_4a_2 => assert!(false),
         OP_4a_3 => assert!(false),
         OP_4a_4 => assert!(false),
         OP_4a_5 => assert!(false),
         OP_4a_6 => assert!(false),
         OP_4a_7 => assert!(false),
-        OP_4b_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_4b_1 => {
-            cpu.a = CPU::lsr(cpu.a & bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_4b_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_4b_1 => CPU::op_alr_a(cpu, bus, ctrl),
         OP_4b_2 => assert!(false),
         OP_4b_3 => assert!(false),
         OP_4b_4 => assert!(false),
         OP_4b_5 => assert!(false),
         OP_4b_6 => assert!(false),
         OP_4b_7 => assert!(false),
-        OP_4c_0 => {
-            bus.read(cpu.pc); // low byte of target address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of target address
-            cpu.poll_intg(ctrl);
-        }
-        OP_4c_2 => {
-            cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_4c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_4c_1 => CPU::jmp_1(cpu, bus, ctrl),
+        OP_4c_2 => CPU::jump_indirect(cpu, bus, ctrl),
         OP_4c_3 => assert!(false),
         OP_4c_4 => assert!(false),
         OP_4c_5 => assert!(false),
         OP_4c_6 => assert!(false),
         OP_4c_7 => assert!(false),
-        OP_4d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4d_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_4d_3 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_4d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_4d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_4d_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_4d_3 => CPU::op_eor(cpu, bus, ctrl),
         OP_4d_4 => assert!(false),
         OP_4d_5 => assert!(false),
         OP_4d_6 => assert!(false),
         OP_4d_7 => assert!(false),
-        OP_4e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4e_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_4e_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_4e_4 => {
-            let data = CPU::lsr(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_4e_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_4e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_4e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_4e_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_4e_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_4e_4 => CPU::op_lsr(cpu, bus, ctrl),
+        OP_4e_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_4e_6 => assert!(false),
         OP_4e_7 => assert!(false),
-        OP_4f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_4f_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_4f_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_4f_4 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_4f_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_4f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_4f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_4f_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_4f_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_4f_4 => CPU::op_sre(cpu, bus, ctrl),
+        OP_4f_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_4f_6 => assert!(false),
         OP_4f_7 => assert!(false),
-        OP_50_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_50_1 => {
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if cpu.flags.v() {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_50_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_50_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_50_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_50_1 => CPU::bvc(cpu, bus, ctrl),
+        OP_50_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_50_3 => CPU::jump(cpu, bus, ctrl),
         OP_50_4 => assert!(false),
         OP_50_5 => assert!(false),
         OP_50_6 => assert!(false),
         OP_50_7 => assert!(false),
-        OP_51_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_51_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_51_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_51_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_51_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_51_5 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_51_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_51_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_51_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_51_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_51_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_51_5 => CPU::op_eor(cpu, bus, ctrl),
         OP_51_6 => assert!(false),
         OP_51_7 => assert!(false),
-        OP_52_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_52_1 => {
-            bus.read(0xffff);
-        }
-        OP_52_2 => {
-            bus.read(0xfffe);
-        }
-        OP_52_3 => {
-            bus.read(0xfffe);
-        }
-        OP_52_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_52_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_52_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_52_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_52_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_52_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_52_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_52_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_52_6 => assert!(false),
         OP_52_7 => assert!(false),
-        OP_53_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_53_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_53_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_53_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_53_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_53_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_53_6 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_53_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_54_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_54_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_54_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_54_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_53_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_53_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_53_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_53_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_53_4 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_53_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_53_6 => CPU::op_sre(cpu, bus, ctrl),
+        OP_53_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_54_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_54_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_54_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_54_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_54_4 => assert!(false),
         OP_54_5 => assert!(false),
         OP_54_6 => assert!(false),
         OP_54_7 => assert!(false),
-        OP_55_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_55_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_55_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_55_3 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_55_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_55_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_55_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_55_3 => CPU::op_eor(cpu, bus, ctrl),
         OP_55_4 => assert!(false),
         OP_55_5 => assert!(false),
         OP_55_6 => assert!(false),
         OP_55_7 => assert!(false),
-        OP_56_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_56_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_56_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_56_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_56_4 => {
-            let data = CPU::lsr(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_56_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_56_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_56_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_56_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_56_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_56_4 => CPU::op_lsr(cpu, bus, ctrl),
+        OP_56_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_56_6 => assert!(false),
         OP_56_7 => assert!(false),
-        OP_57_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_57_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_57_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_57_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_57_4 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_57_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_57_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_57_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_57_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_57_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_57_4 => CPU::op_sre(cpu, bus, ctrl),
+        OP_57_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_57_6 => assert!(false),
         OP_57_7 => assert!(false),
-        OP_58_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_58_1 => {
-            cpu.flags.update_i(false);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_58_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_58_1 => CPU::op_cli(cpu, bus, ctrl),
         OP_58_2 => assert!(false),
         OP_58_3 => assert!(false),
         OP_58_4 => assert!(false),
         OP_58_5 => assert!(false),
         OP_58_6 => assert!(false),
         OP_58_7 => assert!(false),
-        OP_59_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_59_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_59_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_59_3 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_59_4 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_59_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_59_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_59_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_59_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_59_4 => CPU::op_eor(cpu, bus, ctrl),
         OP_59_5 => assert!(false),
         OP_59_6 => assert!(false),
         OP_59_7 => assert!(false),
-        OP_5a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_5a_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_5a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_5a_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_5a_2 => assert!(false),
         OP_5a_3 => assert!(false),
         OP_5a_4 => assert!(false),
         OP_5a_5 => assert!(false),
         OP_5a_6 => assert!(false),
         OP_5a_7 => assert!(false),
-        OP_5b_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5b_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5b_2 => {
-            let idx = cpu.y;
-
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_5b_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_5b_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_5b_5 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_5b_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_5b_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_5b_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_5b_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_5b_3 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_5b_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_5b_5 => CPU::op_sre(cpu, bus, ctrl),
+        OP_5b_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_5b_7 => assert!(false),
-        OP_5c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5c_2 => {
-            let idx = cpu.x;
-
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_5c_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_5c_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_5c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_5c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_5c_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_5c_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_5c_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_5c_5 => assert!(false),
         OP_5c_6 => assert!(false),
         OP_5c_7 => assert!(false),
-        OP_5d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5d_2 => {
-            let idx = cpu.x;
-
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_5d_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_5d_4 => {
-            CPU::eor(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_5d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_5d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_5d_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_5d_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_5d_4 => CPU::op_eor(cpu, bus, ctrl),
         OP_5d_5 => assert!(false),
         OP_5d_6 => assert!(false),
         OP_5d_7 => assert!(false),
-        OP_5e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5e_2 => {
-            let idx = cpu.x;
-
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_5e_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_5e_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_5e_5 => {
-            let data = CPU::lsr(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_5e_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_5e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_5e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_5e_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_5e_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_5e_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_5e_5 => CPU::op_lsr(cpu, bus, ctrl),
+        OP_5e_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_5e_7 => assert!(false),
-        OP_5f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_5f_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_5f_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_5f_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_5f_5 => {
-            let data = CPU::sre(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_5f_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_5f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_5f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_5f_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_5f_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_5f_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_5f_5 => CPU::op_sre(cpu, bus, ctrl),
+        OP_5f_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_5f_7 => assert!(false),
-        OP_60_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_60_1 => {
-            cpu.read_sp(bus); // dummy read
-        }
-        OP_60_2 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.read_sp(bus); // low byte of return address
-        }
-        OP_60_3 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.vector = bus.data;
-            cpu.read_sp(bus); // high byte of return address
-        }
-        OP_60_4 => {
-            cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-            bus.read(cpu.pc); // dummy read
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_60_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_60_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_60_1 => CPU::pop(cpu, bus, ctrl),
+        OP_60_2 => CPU::pop(cpu, bus, ctrl),
+        OP_60_3 => CPU::sub_set_vec(cpu, bus, ctrl),
+        OP_60_4 => CPU::rts_4(cpu, bus, ctrl),
+        OP_60_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_60_6 => assert!(false),
         OP_60_7 => assert!(false),
-        OP_61_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_61_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_61_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_61_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_61_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_61_5 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_61_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_61_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_61_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_61_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_61_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_61_5 => CPU::op_adc(cpu, bus, ctrl),
         OP_61_6 => assert!(false),
         OP_61_7 => assert!(false),
-        OP_62_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_62_1 => {
-            bus.read(0xffff);
-        }
-        OP_62_2 => {
-            bus.read(0xfffe);
-        }
-        OP_62_3 => {
-            bus.read(0xfffe);
-        }
-        OP_62_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_62_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_62_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_62_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_62_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_62_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_62_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_62_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_62_6 => assert!(false),
         OP_62_7 => assert!(false),
-        OP_63_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_63_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_63_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_63_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_63_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_63_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_63_6 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_63_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_64_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_64_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_64_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_63_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_63_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_63_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_63_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_63_4 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_63_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_63_6 => CPU::op_rra(cpu, bus, ctrl),
+        OP_63_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_64_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_64_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_64_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_64_3 => assert!(false),
         OP_64_4 => assert!(false),
         OP_64_5 => assert!(false),
         OP_64_6 => assert!(false),
         OP_64_7 => assert!(false),
-        OP_65_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_65_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_65_2 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_65_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_65_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_65_2 => CPU::op_adc(cpu, bus, ctrl),
         OP_65_3 => assert!(false),
         OP_65_4 => assert!(false),
         OP_65_5 => assert!(false),
         OP_65_6 => assert!(false),
         OP_65_7 => assert!(false),
-        OP_66_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_66_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_66_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_66_3 => {
-            let data = CPU::ror(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_66_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_66_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_66_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_66_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_66_3 => CPU::op_ror(cpu, bus, ctrl),
+        OP_66_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_66_5 => assert!(false),
         OP_66_6 => assert!(false),
         OP_66_7 => assert!(false),
-        OP_67_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_67_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_67_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_67_3 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_67_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_67_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_67_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_67_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_67_3 => CPU::op_rra(cpu, bus, ctrl),
+        OP_67_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_67_5 => assert!(false),
         OP_67_6 => assert!(false),
         OP_67_7 => assert!(false),
-        OP_68_0 => {
-            bus.read(cpu.pc); // dummy read
-        }
-        OP_68_1 => {
-            cpu.read_sp(bus); // dummy read
-        }
-        OP_68_2 => {
-            cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
-            cpu.read_sp(bus); // data
-            cpu.poll_intg(ctrl);
-        }
-        OP_68_3 => {
-            cpu.a = bus.data & 0xff;
-            cpu.flags.set_nz(cpu.a);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_68_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_68_1 => CPU::pop(cpu, bus, ctrl),
+        OP_68_2 => CPU::pull(cpu, bus, ctrl),
+        OP_68_3 => CPU::op_pla(cpu, bus, ctrl),
         OP_68_4 => assert!(false),
         OP_68_5 => assert!(false),
         OP_68_6 => assert!(false),
         OP_68_7 => assert!(false),
-        OP_69_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_69_1 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_69_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_69_1 => CPU::op_adc(cpu, bus, ctrl),
         OP_69_2 => assert!(false),
         OP_69_3 => assert!(false),
         OP_69_4 => assert!(false),
         OP_69_5 => assert!(false),
         OP_69_6 => assert!(false),
         OP_69_7 => assert!(false),
-        OP_6a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_6a_1 => {
-            cpu.a = CPU::ror(cpu.a, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_6a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_6a_1 => CPU::op_ror_a(cpu, bus, ctrl),
         OP_6a_2 => assert!(false),
         OP_6a_3 => assert!(false),
         OP_6a_4 => assert!(false),
         OP_6a_5 => assert!(false),
         OP_6a_6 => assert!(false),
         OP_6a_7 => assert!(false),
-        OP_6b_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_6b_1 => {
-            CPU::arr(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_6b_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_6b_1 => CPU::op_arr(cpu, bus, ctrl),
         OP_6b_2 => assert!(false),
         OP_6b_3 => assert!(false),
         OP_6b_4 => assert!(false),
         OP_6b_5 => assert!(false),
         OP_6b_6 => assert!(false),
         OP_6b_7 => assert!(false),
-        OP_6c_0 => {
-            bus.read(cpu.pc); // low byte of pointer address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of pointer address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6c_2 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(cpu.vector); // low byte of target address
-        }
-        OP_6c_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of target address
-            cpu.vector = bus.data;
-            cpu.poll_intg(ctrl);
-        }
-        OP_6c_4 => {
-            cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_6c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_6c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_6c_2 => CPU::jmp_ind_2(cpu, bus, ctrl),
+        OP_6c_3 => CPU::jmp_ind_3(cpu, bus, ctrl),
+        OP_6c_4 => CPU::jump_indirect(cpu, bus, ctrl),
         OP_6c_5 => assert!(false),
         OP_6c_6 => assert!(false),
         OP_6c_7 => assert!(false),
-        OP_6d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6d_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_6d_3 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_6d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_6d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_6d_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_6d_3 => CPU::op_adc(cpu, bus, ctrl),
         OP_6d_4 => assert!(false),
         OP_6d_5 => assert!(false),
         OP_6d_6 => assert!(false),
         OP_6d_7 => assert!(false),
-        OP_6e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6e_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_6e_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_6e_4 => {
-            let data = CPU::ror(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_6e_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_6e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_6e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_6e_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_6e_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_6e_4 => CPU::op_ror(cpu, bus, ctrl),
+        OP_6e_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_6e_6 => assert!(false),
         OP_6e_7 => assert!(false),
-        OP_6f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_6f_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_6f_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_6f_4 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_6f_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_6f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_6f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_6f_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_6f_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_6f_4 => CPU::op_rra(cpu, bus, ctrl),
+        OP_6f_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_6f_6 => assert!(false),
         OP_6f_7 => assert!(false),
-        OP_70_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_70_1 => {
-            let take = cpu.flags.v();
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if !take {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_70_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_70_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_70_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_70_1 => CPU::bvs(cpu, bus, ctrl),
+        OP_70_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_70_3 => CPU::jump(cpu, bus, ctrl),
         OP_70_4 => assert!(false),
         OP_70_5 => assert!(false),
         OP_70_6 => assert!(false),
         OP_70_7 => assert!(false),
-        OP_71_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_71_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_71_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_71_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_71_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_71_5 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_71_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_71_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_71_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_71_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_71_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_71_5 => CPU::op_adc(cpu, bus, ctrl),
         OP_71_6 => assert!(false),
         OP_71_7 => assert!(false),
-        OP_72_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_72_1 => {
-            bus.read(0xffff);
-        }
-        OP_72_2 => {
-            bus.read(0xfffe);
-        }
-        OP_72_3 => {
-            bus.read(0xfffe);
-        }
-        OP_72_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_72_5 => {
-            cpu.op_cycle -= 1;
-        }
+        OP_72_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_72_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_72_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_72_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_72_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_72_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_72_6 => assert!(false),
         OP_72_7 => assert!(false),
-        OP_73_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_73_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_73_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_73_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_73_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_73_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_73_6 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_73_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_74_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_74_1 => {
-            let idx = cpu.x;
-
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_74_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_74_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_73_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_73_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_73_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_73_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_73_4 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_73_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_73_6 => CPU::op_rra(cpu, bus, ctrl),
+        OP_73_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_74_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_74_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_74_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_74_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_74_4 => assert!(false),
         OP_74_5 => assert!(false),
         OP_74_6 => assert!(false),
         OP_74_7 => assert!(false),
-        OP_75_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_75_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_75_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_75_3 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_75_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_75_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_75_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_75_3 => CPU::op_adc(cpu, bus, ctrl),
         OP_75_4 => assert!(false),
         OP_75_5 => assert!(false),
         OP_75_6 => assert!(false),
         OP_75_7 => assert!(false),
-        OP_76_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_76_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_76_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_76_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_76_4 => {
-            let data = CPU::ror(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_76_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_76_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_76_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_76_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_76_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_76_4 => CPU::op_ror(cpu, bus, ctrl),
+        OP_76_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_76_6 => assert!(false),
         OP_76_7 => assert!(false),
-        OP_77_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_77_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_77_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_77_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_77_4 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_77_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_77_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_77_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_77_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_77_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_77_4 => CPU::op_rra(cpu, bus, ctrl),
+        OP_77_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_77_6 => assert!(false),
         OP_77_7 => assert!(false),
-        OP_78_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_78_1 => {
-            cpu.flags.update_i(true);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_78_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_78_1 => CPU::op_sei(cpu, bus, ctrl),
         OP_78_2 => assert!(false),
         OP_78_3 => assert!(false),
         OP_78_4 => assert!(false),
         OP_78_5 => assert!(false),
         OP_78_6 => assert!(false),
         OP_78_7 => assert!(false),
-        OP_79_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_79_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_79_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_79_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_79_4 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_79_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_79_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_79_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_79_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_79_4 => CPU::op_adc(cpu, bus, ctrl),
         OP_79_5 => assert!(false),
         OP_79_6 => assert!(false),
         OP_79_7 => assert!(false),
-        OP_7a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_7a_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_7a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_7a_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_7a_2 => assert!(false),
         OP_7a_3 => assert!(false),
         OP_7a_4 => assert!(false),
         OP_7a_5 => assert!(false),
         OP_7a_6 => assert!(false),
         OP_7a_7 => assert!(false),
-        OP_7b_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7b_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7b_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_7b_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_7b_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_7b_5 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_7b_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_7b_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_7b_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_7b_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_7b_3 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_7b_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_7b_5 => CPU::op_rra(cpu, bus, ctrl),
+        OP_7b_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_7b_7 => assert!(false),
-        OP_7c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7c_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_7c_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_7c_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_7c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_7c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_7c_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_7c_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_7c_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_7c_5 => assert!(false),
         OP_7c_6 => assert!(false),
         OP_7c_7 => assert!(false),
-        OP_7d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7d_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_7d_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_7d_4 => {
-            CPU::adc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_7d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_7d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_7d_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_7d_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_7d_4 => CPU::op_adc(cpu, bus, ctrl),
         OP_7d_5 => assert!(false),
         OP_7d_6 => assert!(false),
         OP_7d_7 => assert!(false),
-        OP_7e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7e_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_7e_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_7e_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_7e_5 => {
-            let data = CPU::ror(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_7e_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_7e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_7e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_7e_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_7e_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_7e_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_7e_5 => CPU::op_ror(cpu, bus, ctrl),
+        OP_7e_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_7e_7 => assert!(false),
-        OP_7f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_7f_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_7f_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_7f_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_7f_5 => {
-            let data = CPU::rra(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_7f_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_7f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_7f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_7f_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_7f_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_7f_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_7f_5 => CPU::op_rra(cpu, bus, ctrl),
+        OP_7f_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_7f_7 => assert!(false),
-        OP_80_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_80_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_80_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_80_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_80_2 => assert!(false),
         OP_80_3 => assert!(false),
         OP_80_4 => assert!(false),
         OP_80_5 => assert!(false),
         OP_80_6 => assert!(false),
         OP_80_7 => assert!(false),
-        OP_81_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_81_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_81_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_81_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_81_4 => {
-            let src = cpu.a;
-            bus.write((bus.data).wrapping_shl(8) | cpu.vector, src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_81_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_81_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_81_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_81_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_81_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_81_4 => CPU::sta_vec_2(cpu, bus, ctrl),
+        OP_81_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_81_6 => assert!(false),
         OP_81_7 => assert!(false),
-        OP_82_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_82_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_82_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_82_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_82_2 => assert!(false),
         OP_82_3 => assert!(false),
         OP_82_4 => assert!(false),
         OP_82_5 => assert!(false),
         OP_82_6 => assert!(false),
         OP_82_7 => assert!(false),
-        OP_83_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_83_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_83_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_83_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_83_4 => {
-            let src = cpu.a & cpu.x;
-            bus.write((bus.data).wrapping_shl(8) | cpu.vector, src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_83_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_83_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_83_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_83_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_83_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_83_4 => CPU::sax_vec_2(cpu, bus, ctrl),
+        OP_83_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_83_6 => assert!(false),
         OP_83_7 => assert!(false),
-        OP_84_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_84_1 => {
-            let src = cpu.y;
-            bus.write(bus.data, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_84_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_84_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_84_1 => CPU::sty(cpu, bus, ctrl),
+        OP_84_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_84_3 => assert!(false),
         OP_84_4 => assert!(false),
         OP_84_5 => assert!(false),
         OP_84_6 => assert!(false),
         OP_84_7 => assert!(false),
-        OP_85_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_85_1 => {
-            let src = cpu.a;
-            bus.write(bus.data, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_85_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_85_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_85_1 => CPU::sta(cpu, bus, ctrl),
+        OP_85_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_85_3 => assert!(false),
         OP_85_4 => assert!(false),
         OP_85_5 => assert!(false),
         OP_85_6 => assert!(false),
         OP_85_7 => assert!(false),
-        OP_86_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_86_1 => {
-            let src = cpu.x;
-            bus.write(bus.data, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_86_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_86_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_86_1 => CPU::stx(cpu, bus, ctrl),
+        OP_86_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_86_3 => assert!(false),
         OP_86_4 => assert!(false),
         OP_86_5 => assert!(false),
         OP_86_6 => assert!(false),
         OP_86_7 => assert!(false),
-        OP_87_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_87_1 => {
-            let src = cpu.a & cpu.x;
-            bus.write(bus.data, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_87_2 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_87_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_87_1 => CPU::sax(cpu, bus, ctrl),
+        OP_87_2 => CPU::empty_final(cpu, bus, ctrl),
         OP_87_3 => assert!(false),
         OP_87_4 => assert!(false),
         OP_87_5 => assert!(false),
         OP_87_6 => assert!(false),
         OP_87_7 => assert!(false),
-        OP_88_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_88_1 => {
-            cpu.y = CPU::dec(cpu.y, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_88_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_88_1 => CPU::op_dey(cpu, bus, ctrl),
         OP_88_2 => assert!(false),
         OP_88_3 => assert!(false),
         OP_88_4 => assert!(false),
         OP_88_5 => assert!(false),
         OP_88_6 => assert!(false),
         OP_88_7 => assert!(false),
-        OP_89_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_89_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_89_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_89_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_89_2 => assert!(false),
         OP_89_3 => assert!(false),
         OP_89_4 => assert!(false),
         OP_89_5 => assert!(false),
         OP_89_6 => assert!(false),
         OP_89_7 => assert!(false),
-        OP_8a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_8a_1 => {
-            CPU::lda(cpu.x, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_8a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_8a_1 => CPU::op_txa(cpu, bus, ctrl),
         OP_8a_2 => assert!(false),
         OP_8a_3 => assert!(false),
         OP_8a_4 => assert!(false),
         OP_8a_5 => assert!(false),
         OP_8a_6 => assert!(false),
         OP_8a_7 => assert!(false),
-        OP_8b_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_8b_1 => {
-            CPU::xaa(bus.data, cpu, bus, ctrl);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_8b_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_8b_1 => CPU::op_xaa(cpu, bus, ctrl),
         OP_8b_2 => assert!(false),
         OP_8b_3 => assert!(false),
         OP_8b_4 => assert!(false),
         OP_8b_5 => assert!(false),
         OP_8b_6 => assert!(false),
         OP_8b_7 => assert!(false),
-        OP_8c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8c_2 => {
-            let src = cpu.y;
-            bus.write((bus.data).wrapping_shl(8) | cpu.vector, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_8c_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_8c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_8c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_8c_2 => CPU::sty_vec_2(cpu, bus, ctrl),
+        OP_8c_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_8c_4 => assert!(false),
         OP_8c_5 => assert!(false),
         OP_8c_6 => assert!(false),
         OP_8c_7 => assert!(false),
-        OP_8d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8d_2 => {
-            let src = cpu.a;
-            bus.write((bus.data).wrapping_shl(8) | cpu.vector, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_8d_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_8d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_8d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_8d_2 => CPU::sta_vec_2(cpu, bus, ctrl),
+        OP_8d_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_8d_4 => assert!(false),
         OP_8d_5 => assert!(false),
         OP_8d_6 => assert!(false),
         OP_8d_7 => assert!(false),
-        OP_8e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8e_2 => {
-            let src = cpu.x;
-            bus.write((bus.data).wrapping_shl(8) | cpu.vector, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_8e_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_8e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_8e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_8e_2 => CPU::stx_vec_2(cpu, bus, ctrl),
+        OP_8e_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_8e_4 => assert!(false),
         OP_8e_5 => assert!(false),
         OP_8e_6 => assert!(false),
         OP_8e_7 => assert!(false),
-        OP_8f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_8f_2 => {
-            let src = cpu.a & cpu.x;
-            bus.write((bus.data).wrapping_shl(8) | cpu.vector, src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_8f_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_8f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_8f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_8f_2 => CPU::sax_vec_2(cpu, bus, ctrl),
+        OP_8f_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_8f_4 => assert!(false),
         OP_8f_5 => assert!(false),
         OP_8f_6 => assert!(false),
         OP_8f_7 => assert!(false),
-        OP_90_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_90_1 => {
-            let take = !cpu.flags.c();
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if !take {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_90_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_90_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_90_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_90_1 => CPU::bcc(cpu, bus, ctrl),
+        OP_90_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_90_3 => CPU::jump(cpu, bus, ctrl),
         OP_90_4 => assert!(false),
         OP_90_5 => assert!(false),
         OP_90_6 => assert!(false),
         OP_90_7 => assert!(false),
-        OP_91_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_91_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_91_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_91_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_91_4 => {
-            let src = cpu.a;
-            bus.write(cpu.vector.wrapping_add(cpu.y), src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_91_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_91_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_91_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_91_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_91_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_91_4 => CPU::sta_vec_y(cpu, bus, ctrl),
+        OP_91_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_91_6 => assert!(false),
         OP_91_7 => assert!(false),
-        OP_92_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_92_1 => {
-            bus.read(0xffff);
-        }
-        OP_92_2 => {
-            bus.read(0xfffe);
-        }
-        OP_92_3 => {
-            bus.read(0xfffe);
-        }
-        OP_92_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_92_5 => assert!(false),
+        OP_92_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_92_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_92_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_92_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_92_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_92_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_92_6 => assert!(false),
         OP_92_7 => assert!(false),
-        OP_93_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_93_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_93_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_93_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_93_4 => {
-            CPU::unstable_high_byte(|c| c.a & c.x, cpu.y, cpu, bus, ctrl);
-            cpu.poll_intg(ctrl);
-        }
-        OP_93_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_93_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_93_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_93_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_93_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_93_4 => CPU::op_ahx(cpu, bus, ctrl),
+        OP_93_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_93_6 => assert!(false),
         OP_93_7 => assert!(false),
-        OP_94_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_94_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_94_2 => {
-            let src = cpu.y;
-            bus.write(cpu.vector, src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_94_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_94_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_94_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_94_2 => CPU::sty_vec_1(cpu, bus, ctrl),
+        OP_94_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_94_4 => assert!(false),
         OP_94_5 => assert!(false),
         OP_94_6 => assert!(false),
         OP_94_7 => assert!(false),
-        OP_95_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_95_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_95_2 => {
-            let src = cpu.a;
-            bus.write(cpu.vector, src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_95_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_95_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_95_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_95_2 => CPU::sta_vec_1(cpu, bus, ctrl),
+        OP_95_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_95_4 => assert!(false),
         OP_95_5 => assert!(false),
         OP_95_6 => assert!(false),
         OP_95_7 => assert!(false),
-        OP_96_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_96_1 => {
-            let idx = cpu.y;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_96_2 => {
-            let src = cpu.x;
-            bus.write(cpu.vector, src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_96_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_96_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_96_1 => CPU::vec_zp_y(cpu, bus, ctrl),
+        OP_96_2 => CPU::stx_vec_1(cpu, bus, ctrl),
+        OP_96_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_96_4 => assert!(false),
         OP_96_5 => assert!(false),
         OP_96_6 => assert!(false),
         OP_96_7 => assert!(false),
-        OP_97_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_97_1 => {
-            let idx = cpu.y;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_97_2 => {
-            let src = cpu.a & cpu.x;
-            bus.write(cpu.vector, src); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_97_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_97_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_97_1 => CPU::vec_zp_y(cpu, bus, ctrl),
+        OP_97_2 => CPU::sax_vec_1(cpu, bus, ctrl),
+        OP_97_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_97_4 => assert!(false),
         OP_97_5 => assert!(false),
         OP_97_6 => assert!(false),
         OP_97_7 => assert!(false),
-        OP_98_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_98_1 => {
-            CPU::lda(cpu.y, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_98_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_98_1 => CPU::op_tya(cpu, bus, ctrl),
         OP_98_2 => assert!(false),
         OP_98_3 => assert!(false),
         OP_98_4 => assert!(false),
         OP_98_5 => assert!(false),
         OP_98_6 => assert!(false),
         OP_98_7 => assert!(false),
-        OP_99_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_99_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_99_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_99_3 => {
-            let idx = cpu.y;
-            let src = cpu.a;
-            bus.write(cpu.vector.wrapping_add(idx), src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_99_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_99_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_99_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_99_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_99_3 => CPU::sta_vec_y(cpu, bus, ctrl),
+        OP_99_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_99_5 => assert!(false),
         OP_99_6 => assert!(false),
         OP_99_7 => assert!(false),
-        OP_9a_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_9a_1 => {
-            cpu.sp = cpu.x;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_9a_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_9a_1 => CPU::op_txs(cpu, bus, ctrl),
         OP_9a_2 => assert!(false),
         OP_9a_3 => assert!(false),
         OP_9a_4 => assert!(false),
         OP_9a_5 => assert!(false),
         OP_9a_6 => assert!(false),
         OP_9a_7 => assert!(false),
-        OP_9b_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9b_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9b_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_9b_3 => {
-            let sp = cpu.a & cpu.x;
-            CPU::unstable_high_byte(|_| sp, cpu.y, cpu, bus, ctrl);
-            cpu.poll_intg(ctrl);
-        }
-        OP_9b_4 => {
-            cpu.sp = cpu.a & cpu.x;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_9b_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_9b_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_9b_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_9b_3 => CPU::op_ahx(cpu, bus, ctrl),
+        OP_9b_4 => CPU::op_tas(cpu, bus, ctrl),
         OP_9b_5 => assert!(false),
         OP_9b_6 => assert!(false),
         OP_9b_7 => assert!(false),
-        OP_9c_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9c_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9c_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_9c_3 => {
-            CPU::unstable_high_byte(|c| c.y, cpu.x, cpu, bus, ctrl);
-            cpu.poll_intg(ctrl);
-        }
-        OP_9c_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_9c_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_9c_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_9c_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_9c_3 => CPU::op_shy(cpu, bus, ctrl),
+        OP_9c_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_9c_5 => assert!(false),
         OP_9c_6 => assert!(false),
         OP_9c_7 => assert!(false),
-        OP_9d_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9d_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9d_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_9d_3 => {
-            let idx = cpu.x;
-            let src = cpu.a;
-            bus.write(cpu.vector.wrapping_add(idx), src);
-            cpu.poll_intg(ctrl);
-        }
-        OP_9d_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_9d_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_9d_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_9d_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_9d_3 => CPU::sta_vec_x(cpu, bus, ctrl),
+        OP_9d_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_9d_5 => assert!(false),
         OP_9d_6 => assert!(false),
         OP_9d_7 => assert!(false),
-        OP_9e_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9e_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9e_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_9e_3 => {
-            CPU::unstable_high_byte(|c| c.x, cpu.y, cpu, bus, ctrl);
-            cpu.poll_intg(ctrl);
-        }
-        OP_9e_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_9e_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_9e_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_9e_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_9e_3 => CPU::op_shx(cpu, bus, ctrl),
+        OP_9e_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_9e_5 => assert!(false),
         OP_9e_6 => assert!(false),
         OP_9e_7 => assert!(false),
-        OP_9f_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9f_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_9f_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_9f_3 => {
-            CPU::unstable_high_byte(|c| c.a, cpu.y, cpu, bus, ctrl);
-            cpu.poll_intg(ctrl);
-        }
-        OP_9f_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_9f_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_9f_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_9f_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_9f_3 => CPU::op_ahx(cpu, bus, ctrl),
+        OP_9f_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_9f_5 => assert!(false),
         OP_9f_6 => assert!(false),
         OP_9f_7 => assert!(false),
-        OP_a0_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_a0_1 => {
-            CPU::ldy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a0_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_a0_1 => CPU::op_ldy(cpu, bus, ctrl),
         OP_a0_2 => assert!(false),
         OP_a0_3 => assert!(false),
         OP_a0_4 => assert!(false),
         OP_a0_5 => assert!(false),
         OP_a0_6 => assert!(false),
         OP_a0_7 => assert!(false),
-        OP_a1_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_a1_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_a1_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_a1_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_a1_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_a1_5 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a1_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_a1_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_a1_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_a1_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_a1_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_a1_5 => CPU::op_lda(cpu, bus, ctrl),
         OP_a1_6 => assert!(false),
         OP_a1_7 => assert!(false),
-        OP_a2_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_a2_1 => {
-            CPU::ldx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a2_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_a2_1 => CPU::op_ldx(cpu, bus, ctrl),
         OP_a2_2 => assert!(false),
         OP_a2_3 => assert!(false),
         OP_a2_4 => assert!(false),
         OP_a2_5 => assert!(false),
         OP_a2_6 => assert!(false),
         OP_a2_7 => assert!(false),
-        OP_a3_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_a3_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_a3_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_a3_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_a3_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_a3_5 => {
-            CPU::lax(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a3_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_a3_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_a3_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_a3_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_a3_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_a3_5 => CPU::op_lax(cpu, bus, ctrl),
         OP_a3_6 => assert!(false),
         OP_a3_7 => assert!(false),
-        OP_a4_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_a4_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_a4_2 => {
-            CPU::ldy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a4_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_a4_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_a4_2 => CPU::op_ldy(cpu, bus, ctrl),
         OP_a4_3 => assert!(false),
         OP_a4_4 => assert!(false),
         OP_a4_5 => assert!(false),
         OP_a4_6 => assert!(false),
         OP_a4_7 => assert!(false),
-        OP_a5_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_a5_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_a5_2 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a5_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_a5_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_a5_2 => CPU::op_lda(cpu, bus, ctrl),
         OP_a5_3 => assert!(false),
         OP_a5_4 => assert!(false),
         OP_a5_5 => assert!(false),
         OP_a5_6 => assert!(false),
         OP_a5_7 => assert!(false),
-        OP_a6_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_a6_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_a6_2 => {
-            CPU::ldx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a6_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_a6_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_a6_2 => CPU::op_ldx(cpu, bus, ctrl),
         OP_a6_3 => assert!(false),
         OP_a6_4 => assert!(false),
         OP_a6_5 => assert!(false),
         OP_a6_6 => assert!(false),
         OP_a6_7 => assert!(false),
-        OP_a7_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_a7_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_a7_2 => {
-            CPU::lax(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a7_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_a7_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_a7_2 => CPU::op_lax(cpu, bus, ctrl),
         OP_a7_3 => assert!(false),
         OP_a7_4 => assert!(false),
         OP_a7_5 => assert!(false),
         OP_a7_6 => assert!(false),
         OP_a7_7 => assert!(false),
-        OP_a8_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_a8_1 => {
-            CPU::ldy(cpu.a, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a8_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_a8_1 => CPU::op_tay(cpu, bus, ctrl),
         OP_a8_2 => assert!(false),
         OP_a8_3 => assert!(false),
         OP_a8_4 => assert!(false),
         OP_a8_5 => assert!(false),
         OP_a8_6 => assert!(false),
         OP_a8_7 => assert!(false),
-        OP_a9_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_a9_1 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_a9_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_a9_1 => CPU::op_lda(cpu, bus, ctrl),
         OP_a9_2 => assert!(false),
         OP_a9_3 => assert!(false),
         OP_a9_4 => assert!(false),
         OP_a9_5 => assert!(false),
         OP_a9_6 => assert!(false),
         OP_a9_7 => assert!(false),
-        OP_aa_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_aa_1 => {
-            CPU::ldx(cpu.a, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_aa_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_aa_1 => CPU::op_tax(cpu, bus, ctrl),
         OP_aa_2 => assert!(false),
         OP_aa_3 => assert!(false),
         OP_aa_4 => assert!(false),
         OP_aa_5 => assert!(false),
         OP_aa_6 => assert!(false),
         OP_aa_7 => assert!(false),
-        OP_ab_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_ab_1 => {
-            CPU::lax((cpu.a | 0xee) & bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ab_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_ab_1 => CPU::op_lax_imm(cpu, bus, ctrl),
         OP_ab_2 => assert!(false),
         OP_ab_3 => assert!(false),
         OP_ab_4 => assert!(false),
         OP_ab_5 => assert!(false),
         OP_ab_6 => assert!(false),
         OP_ab_7 => assert!(false),
-        OP_ac_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ac_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ac_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_ac_3 => {
-            CPU::ldy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ac_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ac_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ac_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_ac_3 => CPU::op_ldy(cpu, bus, ctrl),
         OP_ac_4 => assert!(false),
         OP_ac_5 => assert!(false),
         OP_ac_6 => assert!(false),
         OP_ac_7 => assert!(false),
-        OP_ad_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ad_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ad_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_ad_3 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ad_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ad_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ad_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_ad_3 => CPU::op_lda(cpu, bus, ctrl),
         OP_ad_4 => assert!(false),
         OP_ad_5 => assert!(false),
         OP_ad_6 => assert!(false),
         OP_ad_7 => assert!(false),
-        OP_ae_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ae_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ae_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_ae_3 => {
-            CPU::ldx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ae_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ae_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ae_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_ae_3 => CPU::op_ldx(cpu, bus, ctrl),
         OP_ae_4 => assert!(false),
         OP_ae_5 => assert!(false),
         OP_ae_6 => assert!(false),
         OP_ae_7 => assert!(false),
-        OP_af_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_af_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_af_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_af_3 => {
-            CPU::lax(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_af_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_af_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_af_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_af_3 => CPU::op_lax(cpu, bus, ctrl),
         OP_af_4 => assert!(false),
         OP_af_5 => assert!(false),
         OP_af_6 => assert!(false),
         OP_af_7 => assert!(false),
-        OP_b0_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_b0_1 => {
-            let take = cpu.flags.c();
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if !take {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_b0_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_b0_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b0_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_b0_1 => CPU::bcs(cpu, bus, ctrl),
+        OP_b0_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_b0_3 => CPU::jump(cpu, bus, ctrl),
         OP_b0_4 => assert!(false),
         OP_b0_5 => assert!(false),
         OP_b0_6 => assert!(false),
         OP_b0_7 => assert!(false),
-        OP_b1_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b1_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_b1_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_b1_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_b1_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b1_5 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b1_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b1_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_b1_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_b1_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_b1_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_b1_5 => CPU::op_lda(cpu, bus, ctrl),
         OP_b1_6 => assert!(false),
         OP_b1_7 => assert!(false),
-        OP_b2_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_b2_1 => {
-            bus.read(0xffff);
-        }
-        OP_b2_2 => {
-            bus.read(0xfffe);
-        }
-        OP_b2_3 => {
-            bus.read(0xfffe);
-        }
-        OP_b2_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_b2_5 => assert!(false),
+        OP_b2_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_b2_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_b2_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_b2_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_b2_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_b2_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_b2_6 => assert!(false),
         OP_b2_7 => assert!(false),
-        OP_b3_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b3_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_b3_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_b3_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_b3_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b3_5 => {
-            CPU::lax(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b3_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b3_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_b3_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_b3_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_b3_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_b3_5 => CPU::op_lax(cpu, bus, ctrl),
         OP_b3_6 => assert!(false),
         OP_b3_7 => assert!(false),
-        OP_b4_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b4_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_b4_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b4_3 => {
-            CPU::ldy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b4_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b4_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_b4_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_b4_3 => CPU::op_ldy(cpu, bus, ctrl),
         OP_b4_4 => assert!(false),
         OP_b4_5 => assert!(false),
         OP_b4_6 => assert!(false),
         OP_b4_7 => assert!(false),
-        OP_b5_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b5_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_b5_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b5_3 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b5_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b5_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_b5_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_b5_3 => CPU::op_lda(cpu, bus, ctrl),
         OP_b5_4 => assert!(false),
         OP_b5_5 => assert!(false),
         OP_b5_6 => assert!(false),
         OP_b5_7 => assert!(false),
-        OP_b6_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b6_1 => {
-            let idx = cpu.y;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_b6_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b6_3 => {
-            CPU::ldx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b6_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b6_1 => CPU::vec_zp_y(cpu, bus, ctrl),
+        OP_b6_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_b6_3 => CPU::op_ldx(cpu, bus, ctrl),
         OP_b6_4 => assert!(false),
         OP_b6_5 => assert!(false),
         OP_b6_6 => assert!(false),
         OP_b6_7 => assert!(false),
-        OP_b7_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b7_1 => {
-            let idx = cpu.y;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_b7_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b7_3 => {
-            CPU::lax(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b7_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b7_1 => CPU::vec_zp_y(cpu, bus, ctrl),
+        OP_b7_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_b7_3 => CPU::op_lax(cpu, bus, ctrl),
         OP_b7_4 => assert!(false),
         OP_b7_5 => assert!(false),
         OP_b7_6 => assert!(false),
         OP_b7_7 => assert!(false),
-        OP_b8_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_b8_1 => {
-            cpu.flags.update_v(false);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b8_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_b8_1 => CPU::op_clv(cpu, bus, ctrl),
         OP_b8_2 => assert!(false),
         OP_b8_3 => assert!(false),
         OP_b8_4 => assert!(false),
         OP_b8_5 => assert!(false),
         OP_b8_6 => assert!(false),
         OP_b8_7 => assert!(false),
-        OP_b9_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b9_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_b9_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_b9_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_b9_4 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_b9_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_b9_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_b9_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_b9_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_b9_4 => CPU::op_lda(cpu, bus, ctrl),
         OP_b9_5 => assert!(false),
         OP_b9_6 => assert!(false),
         OP_b9_7 => assert!(false),
-        OP_ba_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_ba_1 => {
-            CPU::ldx(cpu.sp, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ba_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_ba_1 => CPU::op_tsx(cpu, bus, ctrl),
         OP_ba_2 => assert!(false),
         OP_ba_3 => assert!(false),
         OP_ba_4 => assert!(false),
         OP_ba_5 => assert!(false),
         OP_ba_6 => assert!(false),
         OP_ba_7 => assert!(false),
-        OP_bb_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bb_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bb_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_bb_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_bb_4 => {
-            CPU::las(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_bb_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_bb_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_bb_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_bb_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_bb_4 => CPU::op_las(cpu, bus, ctrl),
         OP_bb_5 => assert!(false),
         OP_bb_6 => assert!(false),
         OP_bb_7 => assert!(false),
-        OP_bc_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bc_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bc_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_bc_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_bc_4 => {
-            CPU::ldy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_bc_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_bc_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_bc_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_bc_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_bc_4 => CPU::op_ldy(cpu, bus, ctrl),
         OP_bc_5 => assert!(false),
         OP_bc_6 => assert!(false),
         OP_bc_7 => assert!(false),
-        OP_bd_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bd_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bd_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_bd_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_bd_4 => {
-            CPU::lda(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_bd_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_bd_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_bd_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_bd_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_bd_4 => CPU::op_lda(cpu, bus, ctrl),
         OP_bd_5 => assert!(false),
         OP_bd_6 => assert!(false),
         OP_bd_7 => assert!(false),
-        OP_be_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_be_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_be_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_be_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_be_4 => {
-            CPU::ldx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_be_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_be_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_be_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_be_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_be_4 => CPU::op_ldx(cpu, bus, ctrl),
         OP_be_5 => assert!(false),
         OP_be_6 => assert!(false),
         OP_be_7 => assert!(false),
-        OP_bf_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bf_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_bf_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_bf_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_bf_4 => {
-            CPU::lax(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_bf_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_bf_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_bf_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_bf_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_bf_4 => CPU::op_lax(cpu, bus, ctrl),
         OP_bf_5 => assert!(false),
         OP_bf_6 => assert!(false),
         OP_bf_7 => assert!(false),
-        OP_c0_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_c0_1 => {
-            CPU::cpy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c0_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_c0_1 => CPU::op_cpy(cpu, bus, ctrl),
         OP_c0_2 => assert!(false),
         OP_c0_3 => assert!(false),
         OP_c0_4 => assert!(false),
         OP_c0_5 => assert!(false),
         OP_c0_6 => assert!(false),
         OP_c0_7 => assert!(false),
-        OP_c1_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_c1_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_c1_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_c1_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_c1_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_c1_5 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c1_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_c1_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_c1_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_c1_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_c1_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_c1_5 => CPU::op_cmp(cpu, bus, ctrl),
         OP_c1_6 => assert!(false),
         OP_c1_7 => assert!(false),
-        OP_c2_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_c2_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c2_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_c2_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_c2_2 => assert!(false),
         OP_c2_3 => assert!(false),
         OP_c2_4 => assert!(false),
         OP_c2_5 => assert!(false),
         OP_c2_6 => assert!(false),
         OP_c2_7 => assert!(false),
-        OP_c3_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_c3_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_c3_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_c3_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_c3_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_c3_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_c3_6 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_c3_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_c4_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_c4_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_c4_2 => {
-            CPU::cpy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c3_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_c3_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_c3_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_c3_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_c3_4 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_c3_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_c3_6 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_c3_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_c4_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_c4_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_c4_2 => CPU::op_cpy(cpu, bus, ctrl),
         OP_c4_3 => assert!(false),
         OP_c4_4 => assert!(false),
         OP_c4_5 => assert!(false),
         OP_c4_6 => assert!(false),
         OP_c4_7 => assert!(false),
-        OP_c5_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_c5_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_c5_2 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c5_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_c5_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_c5_2 => CPU::op_cmp(cpu, bus, ctrl),
         OP_c5_3 => assert!(false),
         OP_c5_4 => assert!(false),
         OP_c5_5 => assert!(false),
         OP_c5_6 => assert!(false),
         OP_c5_7 => assert!(false),
-        OP_c6_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_c6_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_c6_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_c6_3 => {
-            let data = CPU::dec(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_c6_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c6_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_c6_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_c6_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_c6_3 => CPU::op_dec(cpu, bus, ctrl),
+        OP_c6_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_c6_5 => assert!(false),
         OP_c6_6 => assert!(false),
         OP_c6_7 => assert!(false),
-        OP_c7_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_c7_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_c7_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_c7_3 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_c7_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c7_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_c7_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_c7_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_c7_3 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_c7_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_c7_5 => assert!(false),
         OP_c7_6 => assert!(false),
         OP_c7_7 => assert!(false),
-        OP_c8_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_c8_1 => {
-            cpu.y = CPU::inc(cpu.y, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c8_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_c8_1 => CPU::op_iny(cpu, bus, ctrl),
         OP_c8_2 => assert!(false),
         OP_c8_3 => assert!(false),
         OP_c8_4 => assert!(false),
         OP_c8_5 => assert!(false),
         OP_c8_6 => assert!(false),
         OP_c8_7 => assert!(false),
-        OP_c9_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_c9_1 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_c9_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_c9_1 => CPU::op_cmp(cpu, bus, ctrl),
         OP_c9_2 => assert!(false),
         OP_c9_3 => assert!(false),
         OP_c9_4 => assert!(false),
         OP_c9_5 => assert!(false),
         OP_c9_6 => assert!(false),
         OP_c9_7 => assert!(false),
-        OP_ca_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_ca_1 => {
-            cpu.x = CPU::dec(cpu.x, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ca_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_ca_1 => CPU::op_dex(cpu, bus, ctrl),
         OP_ca_2 => assert!(false),
         OP_ca_3 => assert!(false),
         OP_ca_4 => assert!(false),
         OP_ca_5 => assert!(false),
         OP_ca_6 => assert!(false),
         OP_ca_7 => assert!(false),
-        OP_cb_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_cb_1 => {
-            CPU::sbx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_cb_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_cb_1 => CPU::op_sbx(cpu, bus, ctrl),
         OP_cb_2 => assert!(false),
         OP_cb_3 => assert!(false),
         OP_cb_4 => assert!(false),
         OP_cb_5 => assert!(false),
         OP_cb_6 => assert!(false),
         OP_cb_7 => assert!(false),
-        OP_cc_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_cc_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_cc_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_cc_3 => {
-            CPU::cpy(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_cc_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_cc_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_cc_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_cc_3 => CPU::op_cpy(cpu, bus, ctrl),
         OP_cc_4 => assert!(false),
         OP_cc_5 => assert!(false),
         OP_cc_6 => assert!(false),
         OP_cc_7 => assert!(false),
-        OP_cd_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_cd_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_cd_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_cd_3 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_cd_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_cd_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_cd_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_cd_3 => CPU::op_cmp(cpu, bus, ctrl),
         OP_cd_4 => assert!(false),
         OP_cd_5 => assert!(false),
         OP_cd_6 => assert!(false),
         OP_cd_7 => assert!(false),
-        OP_ce_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ce_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ce_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_ce_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_ce_4 => {
-            let data = CPU::dec(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_ce_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ce_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ce_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ce_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_ce_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_ce_4 => CPU::op_dec(cpu, bus, ctrl),
+        OP_ce_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_ce_6 => assert!(false),
         OP_ce_7 => assert!(false),
-        OP_cf_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_cf_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_cf_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_cf_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_cf_4 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_cf_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_cf_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_cf_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_cf_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_cf_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_cf_4 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_cf_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_cf_6 => assert!(false),
         OP_cf_7 => assert!(false),
-        OP_d0_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_d0_1 => {
-            let take = !cpu.flags.z();
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if !take {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_d0_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_d0_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d0_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_d0_1 => CPU::bne(cpu, bus, ctrl),
+        OP_d0_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_d0_3 => CPU::jump(cpu, bus, ctrl),
         OP_d0_4 => assert!(false),
         OP_d0_5 => assert!(false),
         OP_d0_6 => assert!(false),
         OP_d0_7 => assert!(false),
-        OP_d1_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d1_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_d1_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_d1_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_d1_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_d1_5 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d1_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d1_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_d1_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_d1_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_d1_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_d1_5 => CPU::op_cmp(cpu, bus, ctrl),
         OP_d1_6 => assert!(false),
         OP_d1_7 => assert!(false),
-        OP_d2_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_d2_1 => {
-            bus.read(0xffff);
-        }
-        OP_d2_2 => {
-            bus.read(0xfffe);
-        }
-        OP_d2_3 => {
-            bus.read(0xfffe);
-        }
-        OP_d2_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_d2_5 => assert!(false),
+        OP_d2_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_d2_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_d2_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_d2_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_d2_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_d2_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_d2_6 => assert!(false),
         OP_d2_7 => assert!(false),
-        OP_d3_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d3_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_d3_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_d3_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_d3_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_d3_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_d3_6 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_d3_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_d4_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d4_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_d4_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_d4_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d3_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d3_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_d3_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_d3_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_d3_4 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_d3_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_d3_6 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_d3_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_d4_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d4_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_d4_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_d4_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_d4_4 => assert!(false),
         OP_d4_5 => assert!(false),
         OP_d4_6 => assert!(false),
         OP_d4_7 => assert!(false),
-        OP_d5_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d5_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_d5_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_d5_3 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d5_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d5_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_d5_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_d5_3 => CPU::op_cmp(cpu, bus, ctrl),
         OP_d5_4 => assert!(false),
         OP_d5_5 => assert!(false),
         OP_d5_6 => assert!(false),
         OP_d5_7 => assert!(false),
-        OP_d6_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d6_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_d6_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_d6_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_d6_4 => {
-            let data = CPU::dec(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_d6_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d6_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d6_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_d6_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_d6_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_d6_4 => CPU::op_dec(cpu, bus, ctrl),
+        OP_d6_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_d6_6 => assert!(false),
         OP_d6_7 => assert!(false),
-        OP_d7_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d7_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_d7_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_d7_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_d7_4 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_d7_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d7_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d7_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_d7_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_d7_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_d7_4 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_d7_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_d7_6 => assert!(false),
         OP_d7_7 => assert!(false),
-        OP_d8_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_d8_1 => {
-            cpu.flags.update_d(false);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d8_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_d8_1 => CPU::op_cld(cpu, bus, ctrl),
         OP_d8_2 => assert!(false),
         OP_d8_3 => assert!(false),
         OP_d8_4 => assert!(false),
         OP_d8_5 => assert!(false),
         OP_d8_6 => assert!(false),
         OP_d8_7 => assert!(false),
-        OP_d9_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d9_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_d9_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_d9_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_d9_4 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_d9_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_d9_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_d9_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_d9_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_d9_4 => CPU::op_cmp(cpu, bus, ctrl),
         OP_d9_5 => assert!(false),
         OP_d9_6 => assert!(false),
         OP_d9_7 => assert!(false),
-        OP_da_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_da_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_da_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_da_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_da_2 => assert!(false),
         OP_da_3 => assert!(false),
         OP_da_4 => assert!(false),
         OP_da_5 => assert!(false),
         OP_da_6 => assert!(false),
         OP_da_7 => assert!(false),
-        OP_db_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_db_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_db_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_db_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_db_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_db_5 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_db_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_db_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_db_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_db_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_db_3 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_db_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_db_5 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_db_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_db_7 => assert!(false),
-        OP_dc_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_dc_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_dc_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_dc_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_dc_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_dc_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_dc_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_dc_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_dc_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_dc_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_dc_5 => assert!(false),
         OP_dc_6 => assert!(false),
         OP_dc_7 => assert!(false),
-        OP_dd_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_dd_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_dd_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_dd_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_dd_4 => {
-            CPU::cmp(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_dd_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_dd_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_dd_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_dd_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_dd_4 => CPU::op_cmp(cpu, bus, ctrl),
         OP_dd_5 => assert!(false),
         OP_dd_6 => assert!(false),
         OP_dd_7 => assert!(false),
-        OP_de_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_de_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_de_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_de_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_de_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_de_5 => {
-            let data = CPU::dec(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_de_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_de_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_de_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_de_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_de_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_de_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_de_5 => CPU::op_dec(cpu, bus, ctrl),
+        OP_de_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_de_7 => assert!(false),
-        OP_df_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_df_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_df_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_df_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_df_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_df_5 => {
-            let data = CPU::dcp(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_df_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_df_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_df_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_df_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_df_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_df_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_df_5 => CPU::op_dcp(cpu, bus, ctrl),
+        OP_df_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_df_7 => assert!(false),
-        OP_e0_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_e0_1 => {
-            CPU::cpx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e0_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_e0_1 => CPU::op_cpx(cpu, bus, ctrl),
         OP_e0_2 => assert!(false),
         OP_e0_3 => assert!(false),
         OP_e0_4 => assert!(false),
         OP_e0_5 => assert!(false),
         OP_e0_6 => assert!(false),
         OP_e0_7 => assert!(false),
-        OP_e1_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_e1_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_e1_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_e1_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_e1_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_e1_5 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e1_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_e1_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_e1_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_e1_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_e1_4 => CPU::read_addr(cpu, bus, ctrl),
+        OP_e1_5 => CPU::op_sbc(cpu, bus, ctrl),
         OP_e1_6 => assert!(false),
         OP_e1_7 => assert!(false),
-        OP_e2_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_e2_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e2_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_e2_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_e2_2 => assert!(false),
         OP_e2_3 => assert!(false),
         OP_e2_4 => assert!(false),
         OP_e2_5 => assert!(false),
         OP_e2_6 => assert!(false),
         OP_e2_7 => assert!(false),
-        OP_e3_0 => {
-            bus.read(cpu.pc); // base zero-page pointer to address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_e3_1 => {
-            cpu.vector = add_without_carry(bus.data, cpu.x);
-            bus.read(bus.data); // dummy read
-        }
-        OP_e3_2 => {
-            bus.read(cpu.vector); // low byte of address
-        }
-        OP_e3_3 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of address
-            cpu.vector = bus.data;
-        }
-        OP_e3_4 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_e3_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_e3_6 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_e3_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_e4_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_e4_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_e4_2 => {
-            CPU::cpx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e3_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_e3_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_e3_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_e3_3 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_e3_4 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_e3_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_e3_6 => CPU::op_isc(cpu, bus, ctrl),
+        OP_e3_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_e4_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_e4_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_e4_2 => CPU::op_cpx(cpu, bus, ctrl),
         OP_e4_3 => assert!(false),
         OP_e4_4 => assert!(false),
         OP_e4_5 => assert!(false),
         OP_e4_6 => assert!(false),
         OP_e4_7 => assert!(false),
-        OP_e5_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_e5_1 => {
-            bus.read(bus.data); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_e5_2 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e5_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_e5_1 => CPU::zp_1(cpu, bus, ctrl),
+        OP_e5_2 => CPU::op_sbc(cpu, bus, ctrl),
         OP_e5_3 => assert!(false),
         OP_e5_4 => assert!(false),
         OP_e5_5 => assert!(false),
         OP_e5_6 => assert!(false),
         OP_e5_7 => assert!(false),
-        OP_e6_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_e6_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_e6_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_e6_3 => {
-            let data = CPU::inc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_e6_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e6_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_e6_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_e6_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_e6_3 => CPU::op_inc(cpu, bus, ctrl),
+        OP_e6_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_e6_5 => assert!(false),
         OP_e6_6 => assert!(false),
         OP_e6_7 => assert!(false),
-        OP_e7_0 => {
-            bus.read(cpu.pc); // zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_e7_1 => {
-            bus.read(bus.data); // operand
-        }
-        OP_e7_2 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_e7_3 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_e7_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e7_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_e7_1 => CPU::zp_rmw_1(cpu, bus, ctrl),
+        OP_e7_2 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_e7_3 => CPU::op_isc(cpu, bus, ctrl),
+        OP_e7_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_e7_5 => assert!(false),
         OP_e7_6 => assert!(false),
         OP_e7_7 => assert!(false),
-        OP_e8_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_e8_1 => {
-            cpu.x = CPU::inc(cpu.x, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e8_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_e8_1 => CPU::op_inx(cpu, bus, ctrl),
         OP_e8_2 => assert!(false),
         OP_e8_3 => assert!(false),
         OP_e8_4 => assert!(false),
         OP_e8_5 => assert!(false),
         OP_e8_6 => assert!(false),
         OP_e8_7 => assert!(false),
-        OP_e9_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_e9_1 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_e9_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_e9_1 => CPU::op_sbc(cpu, bus, ctrl),
         OP_e9_2 => assert!(false),
         OP_e9_3 => assert!(false),
         OP_e9_4 => assert!(false),
         OP_e9_5 => assert!(false),
         OP_e9_6 => assert!(false),
         OP_e9_7 => assert!(false),
-        OP_ea_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_ea_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ea_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_ea_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_ea_2 => assert!(false),
         OP_ea_3 => assert!(false),
         OP_ea_4 => assert!(false),
         OP_ea_5 => assert!(false),
         OP_ea_6 => assert!(false),
         OP_ea_7 => assert!(false),
-        OP_eb_0 => {
-            bus.read(cpu.pc); // operand
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_eb_1 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_eb_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_eb_1 => CPU::op_sbc(cpu, bus, ctrl),
         OP_eb_2 => assert!(false),
         OP_eb_3 => assert!(false),
         OP_eb_4 => assert!(false),
         OP_eb_5 => assert!(false),
         OP_eb_6 => assert!(false),
         OP_eb_7 => assert!(false),
-        OP_ec_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ec_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ec_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_ec_3 => {
-            CPU::cpx(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ec_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ec_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ec_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_ec_3 => CPU::op_cpx(cpu, bus, ctrl),
         OP_ec_4 => assert!(false),
         OP_ec_5 => assert!(false),
         OP_ec_6 => assert!(false),
         OP_ec_7 => assert!(false),
-        OP_ed_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ed_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ed_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_ed_3 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ed_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ed_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ed_2 => CPU::read_addr(cpu, bus, ctrl),
+        OP_ed_3 => CPU::op_sbc(cpu, bus, ctrl),
         OP_ed_4 => assert!(false),
         OP_ed_5 => assert!(false),
         OP_ed_6 => assert!(false),
         OP_ed_7 => assert!(false),
-        OP_ee_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ee_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ee_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_ee_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_ee_4 => {
-            let data = CPU::inc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_ee_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ee_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ee_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ee_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_ee_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_ee_4 => CPU::op_inc(cpu, bus, ctrl),
+        OP_ee_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_ee_6 => assert!(false),
         OP_ee_7 => assert!(false),
-        OP_ef_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ef_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ef_2 => {
-            bus.read((bus.data).wrapping_shl(8) | cpu.vector); // operand
-        }
-        OP_ef_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_ef_4 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_ef_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ef_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ef_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ef_2 => CPU::follow_vec(cpu, bus, ctrl),
+        OP_ef_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_ef_4 => CPU::op_isc(cpu, bus, ctrl),
+        OP_ef_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_ef_6 => assert!(false),
         OP_ef_7 => assert!(false),
-        OP_f0_0 => {
-            bus.read(cpu.pc); // offset
-            cpu.pc = cpu.pc.wrapping_add(1);
-            cpu.poll_intg(ctrl);
-        }
-        OP_f0_1 => {
-            let take = cpu.flags.z();
-            cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-            bus.read(cpu.pc); // dummy read
-            if !take {
-                cpu.fetch(bus, ctrl);
-            }
-        }
-        OP_f0_2 => {
-            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff); // dummy read
-            if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
-                cpu.pc = cpu.vector;
-                cpu.fetch(bus, ctrl);
-            } else {
-                cpu.poll_intg(ctrl);
-            }
-        }
-        OP_f0_3 => {
-            cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f0_0 => CPU::imm_bra_0(cpu, bus, ctrl),
+        OP_f0_1 => CPU::beq(cpu, bus, ctrl),
+        OP_f0_2 => CPU::branch_2(cpu, bus, ctrl),
+        OP_f0_3 => CPU::jump(cpu, bus, ctrl),
         OP_f0_4 => assert!(false),
         OP_f0_5 => assert!(false),
         OP_f0_6 => assert!(false),
         OP_f0_7 => assert!(false),
-        OP_f1_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f1_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_f1_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_f1_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(cpu.y);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-            }
-        }
-        OP_f1_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_f1_5 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f1_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f1_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_f1_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_f1_3 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_f1_4 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_f1_5 => CPU::op_sbc(cpu, bus, ctrl),
         OP_f1_6 => assert!(false),
         OP_f1_7 => assert!(false),
-        OP_f2_0 => {
-            bus.read(cpu.pc);
-        }
-        OP_f2_1 => {
-            bus.read(0xffff);
-        }
-        OP_f2_2 => {
-            bus.read(0xfffe);
-        }
-        OP_f2_3 => {
-            bus.read(0xfffe);
-        }
-        OP_f2_4 => {
-            bus.read(0xffff);
-            if ctrl.res {
-                ctrl.sync = true;
-            }
-        }
-        OP_f2_5 => assert!(false),
+        OP_f2_0 => CPU::dummy_pc(cpu, bus, ctrl),
+        OP_f2_1 => CPU::kil_1(cpu, bus, ctrl),
+        OP_f2_2 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_f2_3 => CPU::kil_2_3(cpu, bus, ctrl),
+        OP_f2_4 => CPU::kil_4(cpu, bus, ctrl),
+        OP_f2_5 => CPU::kil_5(cpu, bus, ctrl),
         OP_f2_6 => assert!(false),
         OP_f2_7 => assert!(false),
-        OP_f3_0 => {
-            bus.read(cpu.pc); // zero-page pointer to base address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f3_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.vector); // low byte of base address
-        }
-        OP_f3_2 => {
-            bus.read(add_without_carry(cpu.vector, 1)); // high byte of base address
-            cpu.vector = bus.data;
-        }
-        OP_f3_3 => {
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, cpu.y)); // dummy read
-        }
-        OP_f3_4 => {
-            bus.read(cpu.vector.wrapping_add(cpu.y)); // operand
-        }
-        OP_f3_5 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_f3_6 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_f3_7 => {
-            cpu.fetch(bus, ctrl);
-        }
-        OP_f4_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f4_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_f4_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_f4_3 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f3_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f3_1 => CPU::read_vec_1(cpu, bus, ctrl),
+        OP_f3_2 => CPU::read_vec_2(cpu, bus, ctrl),
+        OP_f3_3 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_f3_4 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_f3_5 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_f3_6 => CPU::op_isc(cpu, bus, ctrl),
+        OP_f3_7 => CPU::empty_final(cpu, bus, ctrl),
+        OP_f4_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f4_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_f4_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_f4_3 => CPU::empty_final(cpu, bus, ctrl),
         OP_f4_4 => assert!(false),
         OP_f4_5 => assert!(false),
         OP_f4_6 => assert!(false),
         OP_f4_7 => assert!(false),
-        OP_f5_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f5_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_f5_2 => {
-            bus.read(cpu.vector); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_f5_3 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f5_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f5_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_f5_2 => CPU::zp_i_operand(cpu, bus, ctrl),
+        OP_f5_3 => CPU::op_sbc(cpu, bus, ctrl),
         OP_f5_4 => assert!(false),
         OP_f5_5 => assert!(false),
         OP_f5_6 => assert!(false),
         OP_f5_7 => assert!(false),
-        OP_f6_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f6_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_f6_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_f6_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_f6_4 => {
-            let data = CPU::inc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_f6_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f6_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f6_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_f6_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_f6_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_f6_4 => CPU::op_inc(cpu, bus, ctrl),
+        OP_f6_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_f6_6 => assert!(false),
         OP_f6_7 => assert!(false),
-        OP_f7_0 => {
-            bus.read(cpu.pc); // base zero-page address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f7_1 => {
-            let idx = cpu.x;
-            cpu.vector = add_without_carry(bus.data, idx);
-            bus.read(bus.data); // dummy read
-        }
-        OP_f7_2 => {
-            bus.read(cpu.vector); // operand
-        }
-        OP_f7_3 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_f7_4 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_f7_5 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f7_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f7_1 => CPU::vec_zp_x(cpu, bus, ctrl),
+        OP_f7_2 => CPU::read_vec(cpu, bus, ctrl),
+        OP_f7_3 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_f7_4 => CPU::op_isc(cpu, bus, ctrl),
+        OP_f7_5 => CPU::empty_final(cpu, bus, ctrl),
         OP_f7_6 => assert!(false),
         OP_f7_7 => assert!(false),
-        OP_f8_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_f8_1 => {
-            cpu.flags.update_d(true);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f8_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_f8_1 => CPU::op_sed(cpu, bus, ctrl),
         OP_f8_2 => assert!(false),
         OP_f8_3 => assert!(false),
         OP_f8_4 => assert!(false),
         OP_f8_5 => assert!(false),
         OP_f8_6 => assert!(false),
         OP_f8_7 => assert!(false),
-        OP_f9_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f9_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_f9_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_f9_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_f9_4 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_f9_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_f9_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_f9_2 => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
+        OP_f9_3 => CPU::follow_vec_y(cpu, bus, ctrl),
+        OP_f9_4 => CPU::op_sbc(cpu, bus, ctrl),
         OP_f9_5 => assert!(false),
         OP_f9_6 => assert!(false),
         OP_f9_7 => assert!(false),
-        OP_fa_0 => {
-            bus.read(cpu.pc); // dummy read
-            cpu.poll_intg(ctrl);
-        }
-        OP_fa_1 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_fa_0 => CPU::implicit_0(cpu, bus, ctrl),
+        OP_fa_1 => CPU::empty_final(cpu, bus, ctrl),
         OP_fa_2 => assert!(false),
         OP_fa_3 => assert!(false),
         OP_fa_4 => assert!(false),
         OP_fa_5 => assert!(false),
         OP_fa_6 => assert!(false),
         OP_fa_7 => assert!(false),
-        OP_fb_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fb_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fb_2 => {
-            let idx = cpu.y;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_fb_3 => {
-            let idx = cpu.y;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_fb_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_fb_5 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_fb_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_fb_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_fb_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_fb_2 => CPU::ind_y_prep_vec(cpu, bus, ctrl),
+        OP_fb_3 => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
+        OP_fb_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_fb_5 => CPU::op_isc(cpu, bus, ctrl),
+        OP_fb_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_fb_7 => assert!(false),
-        OP_fc_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fc_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fc_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_fc_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_fc_4 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_fc_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_fc_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_fc_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_fc_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_fc_4 => CPU::empty_final(cpu, bus, ctrl),
         OP_fc_5 => assert!(false),
         OP_fc_6 => assert!(false),
         OP_fc_7 => assert!(false),
-        OP_fd_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fd_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fd_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            let addr = cpu.vector.wrapping_add(idx);
-            if addr & 0xff00 == cpu.vector & 0xff00 {
-                bus.read(add_without_carry(cpu.vector, idx)); // operand
-                cpu.op_cycle += 1;
-            } else {
-                bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-            }
-        }
-        OP_fd_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-            cpu.poll_intg(ctrl);
-        }
-        OP_fd_4 => {
-            CPU::sbc(bus.data, cpu);
-            cpu.fetch(bus, ctrl);
-        }
+        OP_fd_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_fd_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_fd_2 => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
+        OP_fd_3 => CPU::follow_vec_x(cpu, bus, ctrl),
+        OP_fd_4 => CPU::op_sbc(cpu, bus, ctrl),
         OP_fd_5 => assert!(false),
         OP_fd_6 => assert!(false),
         OP_fd_7 => assert!(false),
-        OP_fe_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fe_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_fe_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_fe_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_fe_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_fe_5 => {
-            let data = CPU::inc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_fe_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_fe_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_fe_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_fe_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_fe_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_fe_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_fe_5 => CPU::op_inc(cpu, bus, ctrl),
+        OP_fe_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_fe_7 => assert!(false),
-        OP_ff_0 => {
-            bus.read(cpu.pc); // low byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ff_1 => {
-            cpu.vector = bus.data;
-            bus.read(cpu.pc); // high byte of address
-            cpu.pc = cpu.pc.wrapping_add(1);
-        }
-        OP_ff_2 => {
-            let idx = cpu.x;
-            cpu.vector |= (bus.data).wrapping_shl(8);
-            bus.read(add_without_carry(cpu.vector, idx)); // dummy read
-        }
-        OP_ff_3 => {
-            let idx = cpu.x;
-            bus.read(cpu.vector.wrapping_add(idx)); // operand
-        }
-        OP_ff_4 => {
-            bus.write(bus.addr, bus.data); // dummy write
-        }
-        OP_ff_5 => {
-            let data = CPU::isc(bus.data, cpu);
-            bus.write(bus.addr, data);
-            cpu.poll_intg(ctrl);
-        }
-        OP_ff_6 => {
-            cpu.fetch(bus, ctrl);
-        }
+        OP_ff_0 => CPU::read_pc(cpu, bus, ctrl),
+        OP_ff_1 => CPU::get_vec_2(cpu, bus, ctrl),
+        OP_ff_2 => CPU::ind_x_prep_vec(cpu, bus, ctrl),
+        OP_ff_3 => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
+        OP_ff_4 => CPU::dummy_write(cpu, bus, ctrl),
+        OP_ff_5 => CPU::op_isc(cpu, bus, ctrl),
+        OP_ff_6 => CPU::empty_final(cpu, bus, ctrl),
         OP_ff_7 => assert!(false),
         _ => assert!(false),
     }
