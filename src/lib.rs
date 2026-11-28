@@ -1344,14 +1344,11 @@ impl CPU {
         bus.read(0xfffe);
     }
 
-    fn kil_4(_: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn kil_4(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
         bus.read(0xffff);
         if ctrl.res {
             ctrl.sync = true;
         }
-    }
-
-    fn kil_5(cpu: &mut CPU, _: &mut Bus, _: &mut Control) {
         cpu.op_cycle -= 1;
     }
 
