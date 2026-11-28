@@ -43,7 +43,7 @@ fn main() {
     let now = now.elapsed();
 
     println!("PC: {:04x}", cpu.pc());
-    println!("MHz: {}", 96561319.0 / (total_time(now) * 1000000.0));
+    println!("MHz: {}", 96241367.0 / (total_time(now) * 1000000.0));
 }
 
 fn total_time(d: Duration) -> f64 {
