@@ -30,15 +30,25 @@ impl Bus {
         !self.write
     }
 
-    fn read(&mut self, addr: u32) {
-        self.addr = addr & 0xffff;
-        self.write = false;
+    fn read(&self, addr: u32) -> Bus {
+        Bus {
+            addr: addr & 0xffff,
+            data: self.data,
+            write: false,
+        }
+        // self.addr = addr & 0xffff;
+        // self.write = false;
     }
 
-    fn write(&mut self, addr: u32, data: u32) {
-        self.addr = addr & 0xffff;
-        self.data = data;
-        self.write = true;
+    fn write(&self, addr: u32, data: u32) -> Bus {
+        Bus {
+            addr: addr & 0xffff,
+            data,
+            write: true,
+        }
+        // self.addr = addr & 0xffff;
+        // self.data = data;
+        // self.write = true;
     }
 }
 
@@ -314,7 +324,7 @@ impl CPU {
 
     pub fn tick<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
     where
-        F: Fn(u32, &mut CPU, &mut Bus, &mut Control),
+        F: Fn(u32, &mut CPU, &Bus, &mut Control) -> Bus,
     {
         if ctrl.sync {
             if self.intg {
@@ -329,7 +339,7 @@ impl CPU {
             self.op_cycle += 1;
         }
 
-        exec(self.op << 3 | self.op_cycle, self, bus, ctrl);
+        *bus = exec(self.op << 3 | self.op_cycle, self, bus, ctrl);
 
         self.irq_pending = ctrl.irq;
         if ctrl.nmi {
@@ -344,19 +354,19 @@ impl CPU {
     }
 
     // Read from the stack.
-    fn read_sp(&mut self, bus: &mut Bus) {
-        bus.read(self.sp | 0x100);
+    fn read_sp(&mut self, bus: &Bus) -> Bus {
+        bus.read(self.sp | 0x100)
     }
 
     // Write to the stack.
-    fn write_sp(&mut self, bus: &mut Bus, data: u32) {
-        bus.write(self.sp | 0x100, data);
+    fn write_sp(&mut self, bus: &Bus, data: u32) -> Bus {
+        bus.write(self.sp | 0x100, data)
     }
 
     // Set up opcode fetch
-    fn fetch(&mut self, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(self.pc);
+    fn fetch(&mut self, bus: &Bus, ctrl: &mut Control) -> Bus {
         ctrl.sync = true;
+        bus.read(self.pc)
     }
 }
 
@@ -371,7 +381,7 @@ impl CPU {
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn xaa(data: u32, cpu: &mut Self, _: &mut Bus, ctrl: &mut Control) {
+    fn xaa(data: u32, cpu: &mut Self, _: &Bus, ctrl: &mut Control) {
         let magic = if ctrl.rdy { 0xee } else { 0xef };
         CPU::lda((cpu.a | magic) & cpu.x & data, cpu);
     }
@@ -638,642 +648,649 @@ impl CPU {
 
 // Cycle operations
 impl CPU {
-    fn implicit_0(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.pc);
+    fn implicit_0(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.read(cpu.pc)
     }
 
-    fn imm_bra_0(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.pc);
+    fn imm_bra_0(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
+        let bus = bus.read(cpu.pc);
         cpu.pc = cpu.pc.wrapping_add(1);
+        bus
+    }
+
+    fn zp_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.read(bus.data)
     }
 
-    fn zp_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(bus.data);
-        cpu.poll_intg(ctrl);
+    fn zp_rmw_1(_: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(bus.data)
     }
 
-    fn zp_rmw_1(_: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(bus.data);
-    }
-
-    fn read_pc(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(cpu.pc);
+    fn read_pc(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        let bus = bus.read(cpu.pc);
         cpu.pc = cpu.pc.wrapping_add(1);
+        bus
     }
 
-    fn read_addr(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read((bus.data).wrapping_shl(8) | cpu.vector);
+    fn read_addr(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.read((bus.data).wrapping_shl(8) | cpu.vector)
     }
 
-    fn dummy_pc(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(cpu.pc);
+    fn dummy_pc(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(cpu.pc)
     }
 
-    fn dummy_write(_: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.write(bus.addr, bus.data);
+    fn dummy_write(_: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.write(bus.addr, bus.data)
     }
 
-    fn vec_zp_x(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn vec_zp_x(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector = add_without_carry(bus.data, cpu.x);
-        bus.read(bus.data);
+        bus.read(bus.data)
     }
 
-    fn vec_zp_y(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn vec_zp_y(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector = add_without_carry(bus.data, cpu.y);
-        bus.read(bus.data);
+        bus.read(bus.data)
     }
 
-    fn zp_i_operand(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.vector);
+    fn zp_i_operand(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.read(cpu.vector)
     }
 
-    fn ind_x_prep_vec(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn ind_x_prep_vec(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector |= (bus.data).wrapping_shl(8);
-        bus.read(add_without_carry(cpu.vector, cpu.x));
+        bus.read(add_without_carry(cpu.vector, cpu.x))
     }
 
-    fn ind_x_prep_vec_extra(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn ind_x_prep_vec_extra(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector |= (bus.data).wrapping_shl(8);
         let addr = cpu.vector.wrapping_add(cpu.x);
         if addr & 0xff00 == cpu.vector & 0xff00 {
-            bus.read(add_without_carry(cpu.vector, cpu.x));
             cpu.op_cycle += 1;
-        } else {
-            bus.read(add_without_carry(cpu.vector, cpu.x));
         }
+        bus.read(add_without_carry(cpu.vector, cpu.x))
     }
 
-    fn ind_y_prep_vec(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn ind_y_prep_vec(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector |= (bus.data).wrapping_shl(8);
-        bus.read(add_without_carry(cpu.vector, cpu.y));
+        bus.read(add_without_carry(cpu.vector, cpu.y))
     }
 
-    fn ind_y_prep_vec_extra(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn ind_y_prep_vec_extra(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector |= (bus.data).wrapping_shl(8);
         let addr = cpu.vector.wrapping_add(cpu.y);
         if addr & 0xff00 == cpu.vector & 0xff00 {
-            bus.read(add_without_carry(cpu.vector, cpu.y));
             cpu.op_cycle += 1;
-        } else {
-            bus.read(add_without_carry(cpu.vector, cpu.y));
         }
+        bus.read(add_without_carry(cpu.vector, cpu.y))
     }
 
-    fn get_vec_2(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn get_vec_2(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector = bus.data;
-        bus.read(cpu.pc);
+        let bus = bus.read(cpu.pc);
         cpu.pc = cpu.pc.wrapping_add(1);
+        bus
     }
 
-    fn read_vec(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(cpu.vector);
+    fn read_vec(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(cpu.vector)
     }
 
-    fn read_vec_1(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn read_vec_1(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector = bus.data;
-        bus.read(cpu.vector);
+        bus.read(cpu.vector)
     }
 
-    fn read_vec_2(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(add_without_carry(cpu.vector, 1));
+    fn read_vec_2(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        let bus = bus.read(add_without_carry(cpu.vector, 1));
         cpu.vector = bus.data;
+        bus
     }
 
-    fn follow_vec(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read((bus.data).wrapping_shl(8) | cpu.vector);
+    fn follow_vec(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read((bus.data).wrapping_shl(8) | cpu.vector)
     }
 
-    fn follow_vec_x(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.vector.wrapping_add(cpu.x));
+    fn follow_vec_x(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.read(cpu.vector.wrapping_add(cpu.x))
     }
 
-    fn follow_vec_x_rmw(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(cpu.vector.wrapping_add(cpu.x));
+    fn follow_vec_x_rmw(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(cpu.vector.wrapping_add(cpu.x))
     }
 
-    fn follow_vec_y(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.vector.wrapping_add(cpu.y));
+    fn follow_vec_y(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.read(cpu.vector.wrapping_add(cpu.y))
     }
 
-    fn follow_vec_y_rmw(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(cpu.vector.wrapping_add(cpu.y));
+    fn follow_vec_y_rmw(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(cpu.vector.wrapping_add(cpu.y))
     }
 
-    fn empty_final(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        cpu.fetch(bus, ctrl);
+    fn empty_final(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn pop(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        cpu.read_sp(bus);
+    fn pop(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        let bus = cpu.read_sp(&bus);
         cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
+        bus
     }
 
-    fn pull(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        cpu.read_sp(bus);
+    fn pull(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        cpu.read_sp(&bus)
     }
 
-    fn sub_set_vec(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn sub_set_vec(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector = bus.data;
-        cpu.read_sp(bus);
+        cpu.read_sp(&bus)
     }
 
-    fn sta(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store(cpu.a, cpu, bus, ctrl);
+    fn sta(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store(cpu.a, cpu, &bus, ctrl)
     }
 
-    fn stx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store(cpu.x, cpu, bus, ctrl);
+    fn stx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store(cpu.x, cpu, &bus, ctrl)
     }
 
-    fn sty(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store(cpu.y, cpu, bus, ctrl);
+    fn sty(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store(cpu.y, cpu, &bus, ctrl)
     }
 
-    fn sax(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store(cpu.a & cpu.x, cpu, bus, ctrl);
+    fn sax(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store(cpu.a & cpu.x, cpu, &bus, ctrl)
     }
 
-    fn store(src: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.write(bus.data, src);
+    fn store(src: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.write(bus.data, src)
     }
 
-    fn sta_vec_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_1(cpu.a, cpu, bus, ctrl);
+    fn sta_vec_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_1(cpu.a, cpu, &bus, ctrl)
     }
 
-    fn stx_vec_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_1(cpu.x, cpu, bus, ctrl);
+    fn stx_vec_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_1(cpu.x, cpu, &bus, ctrl)
     }
 
-    fn sty_vec_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_1(cpu.y, cpu, bus, ctrl);
+    fn sty_vec_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_1(cpu.y, cpu, &bus, ctrl)
     }
 
-    fn sax_vec_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_1(cpu.a & cpu.x, cpu, bus, ctrl);
+    fn sax_vec_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_1(cpu.a & cpu.x, cpu, &bus, ctrl)
     }
 
     #[inline(always)]
-    fn store_vec_1(src: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.write(cpu.vector, src);
+    fn store_vec_1(src: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.write(cpu.vector, src)
     }
 
-    fn sta_vec_2(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_2(cpu.a, cpu, bus, ctrl);
+    fn sta_vec_2(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_2(cpu.a, cpu, &bus, ctrl)
     }
 
-    fn stx_vec_2(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_2(cpu.x, cpu, bus, ctrl);
+    fn stx_vec_2(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_2(cpu.x, cpu, &bus, ctrl)
     }
 
-    fn sty_vec_2(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_2(cpu.y, cpu, bus, ctrl);
+    fn sty_vec_2(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_2(cpu.y, cpu, &bus, ctrl)
     }
 
-    fn sax_vec_2(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::store_vec_2(cpu.a & cpu.x, cpu, bus, ctrl);
+    fn sax_vec_2(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::store_vec_2(cpu.a & cpu.x, cpu, &bus, ctrl)
     }
 
     #[inline(always)]
-    fn store_vec_2(src: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.write((bus.data).wrapping_shl(8) | cpu.vector, src); // operand
+    fn store_vec_2(src: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.write((bus.data).wrapping_shl(8) | cpu.vector, src)
     }
 
-    fn sta_vec_x(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.write(cpu.vector.wrapping_add(cpu.x), cpu.a);
+    fn sta_vec_x(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.write(cpu.vector.wrapping_add(cpu.x), cpu.a)
     }
 
-    fn sta_vec_y(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.write(cpu.vector.wrapping_add(cpu.y), cpu.a);
+    fn sta_vec_y(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        bus.write(cpu.vector.wrapping_add(cpu.y), cpu.a)
     }
 
-    fn jump(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn jump(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.pc = cpu.vector;
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn jump_indirect(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn jump_indirect(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
     /* ALU operations */
 
-    fn op_adc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_adc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::adc(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_alr_a(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_alr_a(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.a = CPU::lsr(cpu.a & bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_anc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_anc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::anc(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_and(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_and(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::and(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_arr(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_arr(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::arr(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_asl(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_asl(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::asl(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_asl_a(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_asl_a(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.a = CPU::asl(cpu.a, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_bit(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_bit(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::bit(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_clc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_clc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_c(false);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_cld(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_cld(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_d(false);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_cli(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_cli(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_i(false);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_clv(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_clv(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_v(false);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_cmp(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_cmp(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::cmp(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_cpx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_cpx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::cpx(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_cpy(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_cpy(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::cpy(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_dcp(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_dcp(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::dcp(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_dec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_dec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::dec(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_dex(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_dex(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.x = CPU::dec(cpu.x, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_dey(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_dey(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.y = CPU::dec(cpu.y, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_eor(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_eor(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::eor(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_inc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_inc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::inc(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_inx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_inx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.x = CPU::inc(cpu.x, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_iny(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_iny(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.y = CPU::inc(cpu.y, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_isc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_isc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::isc(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_las(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_las(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::las(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_lax(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_lax(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::lax(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_lax_imm(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_lax_imm(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::lax((cpu.a | 0xee) & bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_lda(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_lda(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::lda(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_ldx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_ldx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::ldx(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_ldy(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_ldy(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::ldy(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_lsr(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_lsr(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::lsr(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_lsr_a(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_lsr_a(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.a = CPU::lsr(cpu.a, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_ora(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_ora(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::ora(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_pha(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        cpu.write_sp(bus, cpu.a);
-        cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+    fn op_pha(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        let bus = cpu.write_sp(&bus, cpu.a);
+        cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        bus
     }
 
-    fn op_pla(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_pla(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.a = bus.data & 0xff;
         cpu.flags.set_nz(cpu.a);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_php(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        cpu.write_sp(bus, cpu.flags.0 | 0b0011_0000);
+    fn op_php(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
+        let bus = cpu.write_sp(&bus, cpu.flags.0 | 0b0011_0000);
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-        cpu.poll_intg(ctrl);
+        bus
     }
 
-    fn op_plp(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_plp(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.set_from(bus.data, 0b11111111);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_rla(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_rla(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::rla(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_rol(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_rol(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::rol(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_rol_a(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_rol_a(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.a = CPU::rol(cpu.a, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_ror(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_ror(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::ror(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_ror_a(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_ror_a(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.a = CPU::ror(cpu.a, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_rra(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_rra(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::rra(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_sbc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_sbc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::sbc(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_sbx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_sbx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::sbx(bus.data, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_sec(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_sec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_c(true);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_sed(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_sed(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_d(true);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_sei(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_sei(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.flags.update_i(true);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_slo(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_slo(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::slo(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_sre(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_sre(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let data = CPU::sre(bus.data, cpu);
-        bus.write(bus.addr, data);
-        cpu.poll_intg(ctrl);
+        bus.write(bus.addr, data)
     }
 
-    fn op_tas(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_tas(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.sp = cpu.a & cpu.x;
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_tax(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_tax(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::ldx(cpu.a, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_tay(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_tay(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::ldy(cpu.a, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_tsx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_tsx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::ldx(cpu.sp, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_txa(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_txa(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::lda(cpu.x, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_txs(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_txs(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.sp = cpu.x;
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_tya(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn op_tya(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         CPU::lda(cpu.y, cpu);
-        cpu.fetch(bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_xaa(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::xaa(bus.data, cpu, bus, ctrl);
-        cpu.fetch(bus, ctrl);
+    fn op_xaa(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::xaa(bus.data, cpu, &bus, ctrl);
+        cpu.fetch(&bus, ctrl)
     }
 
-    fn op_ahx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::wacky(cpu.a & cpu.x, cpu.y, cpu, bus, ctrl);
+    fn op_ahx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::wacky(cpu.a & cpu.x, cpu.y, cpu, &bus, ctrl)
     }
 
-    fn op_shx(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::wacky(cpu.x, cpu.y, cpu, bus, ctrl);
+    fn op_shx(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::wacky(cpu.x, cpu.y, cpu, &bus, ctrl)
     }
 
-    fn op_shy(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::wacky(cpu.y, cpu.x, cpu, bus, ctrl);
+    fn op_shy(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::wacky(cpu.y, cpu.x, cpu, &bus, ctrl)
     }
 
-    fn wacky(data: u32, idx: u32, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn wacky(data: u32, idx: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         let hi1 = (cpu.vector >> 8).wrapping_add(1);
         let val = if ctrl.rdy { data } else { data & hi1 };
         if bus.addr != cpu.vector.wrapping_add(idx) {
-            bus.write((data & hi1).wrapping_shl(8) | bus.addr & 0xff, val);
+            bus.write((data & hi1).wrapping_shl(8) | bus.addr & 0xff, val)
         } else {
-            bus.write(bus.addr, val);
+            bus.write(bus.addr, val)
         }
-        cpu.poll_intg(ctrl);
     }
 
     /* Instruction-specific cycles */
 
-    fn bpl(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(!cpu.flags().n(), cpu, bus, ctrl);
+    fn bpl(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(!cpu.flags().n(), cpu, &bus, ctrl)
     }
 
-    fn bmi(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(cpu.flags().n(), cpu, bus, ctrl);
+    fn bmi(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(cpu.flags().n(), cpu, &bus, ctrl)
     }
 
-    fn bvc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(!cpu.flags().v(), cpu, bus, ctrl);
+    fn bvc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(!cpu.flags().v(), cpu, &bus, ctrl)
     }
 
-    fn bvs(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(cpu.flags().v(), cpu, bus, ctrl);
+    fn bvs(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(cpu.flags().v(), cpu, &bus, ctrl)
     }
 
-    fn bcc(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(!cpu.flags().c(), cpu, bus, ctrl);
+    fn bcc(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(!cpu.flags().c(), cpu, &bus, ctrl)
     }
 
-    fn bcs(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(cpu.flags().c(), cpu, bus, ctrl);
+    fn bcs(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(cpu.flags().c(), cpu, &bus, ctrl)
     }
 
-    fn bne(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(!cpu.flags().z(), cpu, bus, ctrl);
+    fn bne(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(!cpu.flags().z(), cpu, &bus, ctrl)
     }
 
-    fn beq(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        CPU::branch_1(cpu.flags().z(), cpu, bus, ctrl);
+    fn beq(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        CPU::branch_1(cpu.flags().z(), cpu, &bus, ctrl)
     }
 
     #[inline(always)]
-    fn branch_1(take: bool, cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn branch_1(take: bool, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.vector = cpu.pc.wrapping_add((bus.data as i8) as u32);
-        bus.read(cpu.pc);
         if !take {
-            cpu.fetch(bus, ctrl);
+            cpu.fetch(&bus, ctrl)
+        } else {
+            bus.read(cpu.pc)
         }
     }
 
-    fn branch_2(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff);
+    fn branch_2(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
+
         if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
             cpu.pc = cpu.vector;
-            cpu.fetch(bus, ctrl);
+            cpu.fetch(&bus, ctrl)
         } else {
-            cpu.poll_intg(ctrl);
+            bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff)
         }
     }
 
-    fn brk_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn brk_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.pc = cpu.pc.wrapping_add(1);
         let res = ctrl.res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-        if res {
-            cpu.read_sp(bus);
+        let bus = if res {
+            cpu.read_sp(&bus)
         } else {
-            cpu.write_sp(bus, (cpu.pc >> 8) & 0xff);
-        }
+            cpu.write_sp(&bus, (cpu.pc >> 8) & 0xff)
+        };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        bus
     }
 
-    fn brk_2(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn brk_2(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         let res = ctrl.res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-        if res {
-            cpu.read_sp(bus);
+        let bus = if res {
+            cpu.read_sp(&bus)
         } else {
-            cpu.write_sp(bus, cpu.pc & 0xff);
-        }
+            cpu.write_sp(&bus, cpu.pc & 0xff)
+        };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        bus
     }
 
-    fn brk_3(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn brk_3(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         let res = ctrl.res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
         // ??? is this here or at end of prev cycle?
         if res {
@@ -1284,90 +1301,96 @@ impl CPU {
             cpu.vector = 0xfffe;
         }
 
-        if res {
-            cpu.read_sp(bus);
+        let bus = if res {
+            cpu.read_sp(&bus)
         } else if cpu.intg {
-            cpu.write_sp(bus, cpu.flags.0 & 0b1110_1111);
+            cpu.write_sp(&bus, cpu.flags.0 & 0b1110_1111)
         } else {
-            cpu.write_sp(bus, cpu.flags.0 | 0b0011_0000);
-        }
+            cpu.write_sp(&bus, cpu.flags.0 | 0b0011_0000)
+        };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        bus
     }
 
-    fn brk_4(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(cpu.vector);
-
+    fn brk_4(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         // ??? is this here or at start of next cycle?
         cpu.flags.update_i(true);
         ctrl.res = false;
         cpu.intg = false;
+        bus.read(cpu.vector)
     }
 
-    fn brk_5(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn brk_5(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         let vec_lo = bus.data;
-        bus.read(cpu.vector.wrapping_add(1));
+        let bus = bus.read(cpu.vector.wrapping_add(1));
         cpu.vector = vec_lo;
+        bus
     }
 
-    fn jmp_1(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        cpu.vector = bus.data;
-        bus.read(cpu.pc);
+    fn jmp_1(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        cpu.vector = bus.data;
+        bus.read(cpu.pc)
     }
 
-    fn jmp_ind_2(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn jmp_ind_2(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.vector |= (bus.data).wrapping_shl(8);
-        bus.read(cpu.vector);
+        bus.read(cpu.vector)
     }
 
-    fn jmp_ind_3(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(add_without_carry(cpu.vector, 1));
-        cpu.vector = bus.data;
+    fn jmp_ind_3(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        let bus = bus.read(add_without_carry(cpu.vector, 1));
+        cpu.vector = bus.data;
+        bus
     }
 
-    fn jsr_2(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        cpu.write_sp(bus, (cpu.pc >> 8) & 0xff);
+    fn jsr_2(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        let bus = cpu.write_sp(&bus, (cpu.pc >> 8) & 0xff);
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        bus
     }
 
-    fn jsr_3(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        cpu.write_sp(bus, cpu.pc & 0xff);
+    fn jsr_3(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        let bus = cpu.write_sp(&bus, cpu.pc & 0xff);
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        bus
     }
 
-    fn kil_1(_: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(0xffff);
+    fn kil_1(_: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(0xffff)
     }
 
-    fn kil_2_3(_: &mut CPU, bus: &mut Bus, _: &mut Control) {
-        bus.read(0xfffe);
+    fn kil_2_3(_: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
+        bus.read(0xfffe)
     }
 
-    fn kil_4(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        bus.read(0xffff);
+    fn kil_4(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         if ctrl.res {
             ctrl.sync = true;
         }
         cpu.op_cycle -= 1;
+        bus.read(0xffff)
     }
 
-    fn rti_3(cpu: &mut CPU, bus: &mut Bus, _: &mut Control) {
+    fn rti_3(cpu: &mut CPU, bus: &Bus, _: &mut Control) -> Bus {
         cpu.flags.set_from(bus.data, 0b11111111);
-        cpu.read_sp(bus);
+        let bus = cpu.read_sp(&bus);
         cpu.sp = cpu.sp.wrapping_add(1) & 0xff;
+        bus
     }
 
-    fn rti_4(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
+    fn rti_4(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+        cpu.poll_intg(ctrl);
         cpu.vector = bus.data;
-        cpu.read_sp(bus);
-        cpu.poll_intg(ctrl);
+        cpu.read_sp(&bus)
     }
 
-    fn rts_4(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) {
-        cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-        bus.read(cpu.pc); // dummy read
-        cpu.pc = cpu.pc.wrapping_add(1);
+    fn rts_4(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         cpu.poll_intg(ctrl);
+        cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
+        let bus = bus.read(cpu.pc); // dummy read
+        cpu.pc = cpu.pc.wrapping_add(1);
+        bus
     }
 }
