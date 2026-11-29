@@ -32,7 +32,7 @@ fn main() {
             } else {
                 mem[bus.addr as usize] = bus.data();
             }
-            if ctrl.sync() {
+            if bus.sync() {
                 break;
             }
         }

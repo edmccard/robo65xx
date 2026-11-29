@@ -389,7 +389,9 @@ impl Harness {
         }
         loop {
             self.r_tick();
-            log.push(format!("{} {} {}", self.ctrl, self.bus, self.cpu)[0..47].into());
+            let bus = format!("{}", self.bus);
+            let (bus_1, bus_2) = bus.split_once(' ').unwrap();
+            log.push(format!("{} {} {} {}", bus_1, self.ctrl, bus_2, self.cpu)[0..47].into());
             if self.cpu.op() == 0x00 || log.len() > p_log.len() {
                 break;
             }
@@ -459,9 +461,11 @@ fn test_reset() {
         regs: None,
     };
     let h = Harness::new(&test_case);
+    let bus = format!("{}", &h.bus);
+    let (bus_1, bus_2) = bus.split_once(' ').unwrap();
     assert_eq!(
         format!("{}", h.p6502)[0..47],
-        format!("{} {} {}", &h.ctrl, &h.bus, &h.cpu)[0..47]
+        format!("{} {} {} {}", bus_1, &h.ctrl, bus_2, &h.cpu)[0..47]
     );
 }
 

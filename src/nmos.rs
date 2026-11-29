@@ -2193,136 +2193,259 @@ const OP_CYCLES: [OpCycle; 2048] = [
 pub fn exec(op_cyc: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
     let cycle_op = OP_CYCLES[op_cyc as usize];
     match cycle_op {
-        Implicit0 => CPU::implicit_0(cpu, bus, ctrl),
-        ImmBra0 => CPU::imm_bra_0(cpu, bus, ctrl),
-        Zp1 => CPU::zp_1(cpu, bus, ctrl),
-        ZpRmw1 => CPU::zp_rmw_1(cpu, bus, ctrl),
-        ReadPc => CPU::read_pc(cpu, bus, ctrl),
-        ReadAddr => CPU::read_addr(cpu, bus, ctrl),
-        DummyPc => CPU::dummy_pc(cpu, bus, ctrl),
-        DummyWrite => CPU::dummy_write(cpu, bus, ctrl),
-        VecZpX => CPU::vec_zp_x(cpu, bus, ctrl),
-        VecZpY => CPU::vec_zp_y(cpu, bus, ctrl),
-        ZpIOperand => CPU::zp_i_operand(cpu, bus, ctrl),
-        IndXPrepVec => CPU::ind_x_prep_vec(cpu, bus, ctrl),
-        IndXPrepVecExtra => CPU::ind_x_prep_vec_extra(cpu, bus, ctrl),
-        IndYPrepVec => CPU::ind_y_prep_vec(cpu, bus, ctrl),
-        IndYPrepVecExtra => CPU::ind_y_prep_vec_extra(cpu, bus, ctrl),
-        GetVec2 => CPU::get_vec_2(cpu, bus, ctrl),
-        ReadVec => CPU::read_vec(cpu, bus, ctrl),
-        ReadVec1 => CPU::read_vec_1(cpu, bus, ctrl),
-        ReadVec2 => CPU::read_vec_2(cpu, bus, ctrl),
-        FollowVec => CPU::follow_vec(cpu, bus, ctrl),
-        FollowVecX => CPU::follow_vec_x(cpu, bus, ctrl),
-        FollowVecXRmw => CPU::follow_vec_x_rmw(cpu, bus, ctrl),
-        FollowVecY => CPU::follow_vec_y(cpu, bus, ctrl),
-        FollowVecYRmw => CPU::follow_vec_y_rmw(cpu, bus, ctrl),
-        EmptyFinal => CPU::empty_final(cpu, bus, ctrl),
-        Pop => CPU::pop(cpu, bus, ctrl),
-        Pull => CPU::pull(cpu, bus, ctrl),
-        SubSetVec => CPU::sub_set_vec(cpu, bus, ctrl),
-        Sta => CPU::sta(cpu, bus, ctrl),
-        Stx => CPU::stx(cpu, bus, ctrl),
-        Sty => CPU::sty(cpu, bus, ctrl),
-        Sax => CPU::sax(cpu, bus, ctrl),
-        StaVec1 => CPU::sta_vec_1(cpu, bus, ctrl),
-        StxVec1 => CPU::stx_vec_1(cpu, bus, ctrl),
-        StyVec1 => CPU::sty_vec_1(cpu, bus, ctrl),
-        SaxVec1 => CPU::sax_vec_1(cpu, bus, ctrl),
-        StaVec2 => CPU::sta_vec_2(cpu, bus, ctrl),
-        StxVec2 => CPU::stx_vec_2(cpu, bus, ctrl),
-        StyVec2 => CPU::sty_vec_2(cpu, bus, ctrl),
-        SaxVec2 => CPU::sax_vec_2(cpu, bus, ctrl),
-        StaVecX => CPU::sta_vec_x(cpu, bus, ctrl),
-        StaVecY => CPU::sta_vec_y(cpu, bus, ctrl),
-        Jump => CPU::jump(cpu, bus, ctrl),
-        JumpIndirect => CPU::jump_indirect(cpu, bus, ctrl),
-        OpAdc => CPU::op_adc(cpu, bus, ctrl),
-        OpAlrA => CPU::op_alr_a(cpu, bus, ctrl),
-        OpAnc => CPU::op_anc(cpu, bus, ctrl),
-        OpAnd => CPU::op_and(cpu, bus, ctrl),
-        OpArr => CPU::op_arr(cpu, bus, ctrl),
-        OpAsl => CPU::op_asl(cpu, bus, ctrl),
-        OpAslA => CPU::op_asl_a(cpu, bus, ctrl),
-        OpBit => CPU::op_bit(cpu, bus, ctrl),
-        OpClc => CPU::op_clc(cpu, bus, ctrl),
-        OpCld => CPU::op_cld(cpu, bus, ctrl),
-        OpCli => CPU::op_cli(cpu, bus, ctrl),
-        OpClv => CPU::op_clv(cpu, bus, ctrl),
-        OpCmp => CPU::op_cmp(cpu, bus, ctrl),
-        OpCpx => CPU::op_cpx(cpu, bus, ctrl),
-        OpCpy => CPU::op_cpy(cpu, bus, ctrl),
-        OpDcp => CPU::op_dcp(cpu, bus, ctrl),
-        OpDec => CPU::op_dec(cpu, bus, ctrl),
-        OpDex => CPU::op_dex(cpu, bus, ctrl),
-        OpDey => CPU::op_dey(cpu, bus, ctrl),
-        OpEor => CPU::op_eor(cpu, bus, ctrl),
-        OpInc => CPU::op_inc(cpu, bus, ctrl),
-        OpInx => CPU::op_inx(cpu, bus, ctrl),
-        OpIny => CPU::op_iny(cpu, bus, ctrl),
-        OpIsc => CPU::op_isc(cpu, bus, ctrl),
-        OpLas => CPU::op_las(cpu, bus, ctrl),
-        OpLax => CPU::op_lax(cpu, bus, ctrl),
-        OpLaxImm => CPU::op_lax_imm(cpu, bus, ctrl),
-        OpLda => CPU::op_lda(cpu, bus, ctrl),
-        OpLdx => CPU::op_ldx(cpu, bus, ctrl),
-        OpLdy => CPU::op_ldy(cpu, bus, ctrl),
-        OpLsr => CPU::op_lsr(cpu, bus, ctrl),
-        OpLsrA => CPU::op_lsr_a(cpu, bus, ctrl),
-        OpOra => CPU::op_ora(cpu, bus, ctrl),
-        OpPha => CPU::op_pha(cpu, bus, ctrl),
-        OpPla => CPU::op_pla(cpu, bus, ctrl),
-        OpPhp => CPU::op_php(cpu, bus, ctrl),
-        OpPlp => CPU::op_plp(cpu, bus, ctrl),
-        OpRla => CPU::op_rla(cpu, bus, ctrl),
-        OpRol => CPU::op_rol(cpu, bus, ctrl),
-        OpRolA => CPU::op_rol_a(cpu, bus, ctrl),
-        OpRor => CPU::op_ror(cpu, bus, ctrl),
-        OpRorA => CPU::op_ror_a(cpu, bus, ctrl),
-        OpRra => CPU::op_rra(cpu, bus, ctrl),
-        OpSbc => CPU::op_sbc(cpu, bus, ctrl),
-        OpSbx => CPU::op_sbx(cpu, bus, ctrl),
-        OpSec => CPU::op_sec(cpu, bus, ctrl),
-        OpSed => CPU::op_sed(cpu, bus, ctrl),
-        OpSei => CPU::op_sei(cpu, bus, ctrl),
-        OpSlo => CPU::op_slo(cpu, bus, ctrl),
-        OpSre => CPU::op_sre(cpu, bus, ctrl),
-        OpTas => CPU::op_tas(cpu, bus, ctrl),
-        OpTax => CPU::op_tax(cpu, bus, ctrl),
-        OpTay => CPU::op_tay(cpu, bus, ctrl),
-        OpTsx => CPU::op_tsx(cpu, bus, ctrl),
-        OpTxa => CPU::op_txa(cpu, bus, ctrl),
-        OpTxs => CPU::op_txs(cpu, bus, ctrl),
-        OpTya => CPU::op_tya(cpu, bus, ctrl),
-        OpXaa => CPU::op_xaa(cpu, bus, ctrl),
-        OpAhx => CPU::op_ahx(cpu, bus, ctrl),
-        OpShx => CPU::op_shx(cpu, bus, ctrl),
-        OpShy => CPU::op_shy(cpu, bus, ctrl),
-        Bpl => CPU::bpl(cpu, bus, ctrl),
-        Bmi => CPU::bmi(cpu, bus, ctrl),
-        Bvc => CPU::bvc(cpu, bus, ctrl),
-        Bvs => CPU::bvs(cpu, bus, ctrl),
-        Bcc => CPU::bcc(cpu, bus, ctrl),
-        Bcs => CPU::bcs(cpu, bus, ctrl),
-        Bne => CPU::bne(cpu, bus, ctrl),
-        Beq => CPU::beq(cpu, bus, ctrl),
-        Branch2 => CPU::branch_2(cpu, bus, ctrl),
-        Brk1 => CPU::brk_1(cpu, bus, ctrl),
-        Brk2 => CPU::brk_2(cpu, bus, ctrl),
-        Brk3 => CPU::brk_3(cpu, bus, ctrl),
-        Brk4 => CPU::brk_4(cpu, bus, ctrl),
-        Brk5 => CPU::brk_5(cpu, bus, ctrl),
-        Jmp1 => CPU::jmp_1(cpu, bus, ctrl),
-        JmpInd2 => CPU::jmp_ind_2(cpu, bus, ctrl),
-        JmpInd3 => CPU::jmp_ind_3(cpu, bus, ctrl),
-        Jsr2 => CPU::jsr_2(cpu, bus, ctrl),
-        Jsr3 => CPU::jsr_3(cpu, bus, ctrl),
-        Kil1 => CPU::kil_1(cpu, bus, ctrl),
-        Kil23 => CPU::kil_2_3(cpu, bus, ctrl),
-        Kil4 => CPU::kil_4(cpu, bus, ctrl),
-        Rti3 => CPU::rti_3(cpu, bus, ctrl),
-        Rti4 => CPU::rti_4(cpu, bus, ctrl),
-        Rts4 => CPU::rts_4(cpu, bus, ctrl),
+        Implicit0 => {
+            cpu.poll_intg(ctrl);
+            CPU::peek_pc(cpu, bus)
+        }
+        ImmBra0 => {
+            cpu.poll_intg(ctrl);
+            CPU::read_pc(cpu, bus)
+        }
+        Zp1 => {
+            cpu.poll_intg(ctrl);
+            CPU::zp_1(cpu, bus)
+        }
+        ZpRmw1 => CPU::zp_1(cpu, bus),
+        ReadPc => CPU::read_pc(cpu, bus),
+        ReadAddr => {
+            cpu.poll_intg(ctrl);
+            CPU::follow_vec(cpu, bus)
+        }
+        DummyPc => CPU::peek_pc(cpu, bus),
+        DummyWrite => CPU::dummy_write(cpu, bus),
+        VecZpX => CPU::vec_zp_x(cpu, bus),
+        VecZpY => CPU::vec_zp_y(cpu, bus),
+        ZpIOperand => {
+            cpu.poll_intg(ctrl);
+            CPU::read_vec(cpu, bus)
+        }
+        IndXPrepVec => CPU::ind_x_prep_vec(cpu, bus),
+        IndXPrepVecExtra => CPU::ind_x_prep_vec_extra(cpu, bus),
+        IndYPrepVec => CPU::ind_y_prep_vec(cpu, bus),
+        IndYPrepVecExtra => CPU::ind_y_prep_vec_extra(cpu, bus),
+        GetVec2 => CPU::get_vec_2(cpu, bus),
+        ReadVec => CPU::read_vec(cpu, bus),
+        ReadVec1 => CPU::read_vec_1(cpu, bus),
+        ReadVec2 => CPU::read_vec_2(cpu, bus),
+        FollowVec => CPU::follow_vec(cpu, bus),
+        FollowVecX => {
+            cpu.poll_intg(ctrl);
+            CPU::follow_vec_x(cpu, bus)
+        }
+        FollowVecXRmw => CPU::follow_vec_x(cpu, bus),
+        FollowVecY => {
+            cpu.poll_intg(ctrl);
+            CPU::follow_vec_y(cpu, bus)
+        }
+        FollowVecYRmw => CPU::follow_vec_y(cpu, bus),
+        EmptyFinal => CPU::empty_final(cpu, bus),
+        Pop => CPU::pop(cpu, bus),
+        Pull => {
+            cpu.poll_intg(ctrl);
+            CPU::pull(cpu, bus)
+        }
+        SubSetVec => CPU::sub_set_vec(cpu, bus),
+        Sta => CPU::sta(cpu, bus),
+        Stx => CPU::stx(cpu, bus),
+        Sty => CPU::sty(cpu, bus),
+        Sax => CPU::sax(cpu, bus),
+        StaVec1 => {
+            cpu.poll_intg(ctrl);
+            CPU::sta_vec_1(cpu, bus)
+        }
+        StxVec1 => {
+            cpu.poll_intg(ctrl);
+            CPU::stx_vec_1(cpu, bus)
+        }
+        StyVec1 => {
+            cpu.poll_intg(ctrl);
+            CPU::sty_vec_1(cpu, bus)
+        }
+        SaxVec1 => {
+            cpu.poll_intg(ctrl);
+            CPU::sax_vec_1(cpu, bus)
+        }
+        StaVec2 => {
+            cpu.poll_intg(ctrl);
+            CPU::sta_vec_2(cpu, bus)
+        }
+        StxVec2 => {
+            cpu.poll_intg(ctrl);
+            CPU::stx_vec_2(cpu, bus)
+        }
+        StyVec2 => {
+            cpu.poll_intg(ctrl);
+            CPU::sty_vec_2(cpu, bus)
+        }
+        SaxVec2 => {
+            cpu.poll_intg(ctrl);
+            CPU::sax_vec_2(cpu, bus)
+        }
+        StaVecX => {
+            cpu.poll_intg(ctrl);
+            CPU::sta_vec_x(cpu, bus)
+        }
+        StaVecY => {
+            cpu.poll_intg(ctrl);
+            CPU::sta_vec_y(cpu, bus)
+        }
+        Jump => CPU::jump(cpu, bus),
+        JumpIndirect => CPU::jump_indirect(cpu, bus),
+        OpAdc => CPU::op_adc(cpu, bus),
+        OpAlrA => CPU::op_alr_a(cpu, bus),
+        OpAnc => CPU::op_anc(cpu, bus),
+        OpAnd => CPU::op_and(cpu, bus),
+        OpArr => CPU::op_arr(cpu, bus),
+        OpAsl => {
+            cpu.poll_intg(ctrl);
+            CPU::op_asl(cpu, bus)
+        }
+        OpAslA => CPU::op_asl_a(cpu, bus),
+        OpBit => CPU::op_bit(cpu, bus),
+        OpClc => CPU::op_clc(cpu, bus),
+        OpCld => CPU::op_cld(cpu, bus),
+        OpCli => CPU::op_cli(cpu, bus),
+        OpClv => CPU::op_clv(cpu, bus),
+        OpCmp => CPU::op_cmp(cpu, bus),
+        OpCpx => CPU::op_cpx(cpu, bus),
+        OpCpy => CPU::op_cpy(cpu, bus),
+        OpDcp => {
+            cpu.poll_intg(ctrl);
+            CPU::op_dcp(cpu, bus)
+        }
+        OpDec => {
+            cpu.poll_intg(ctrl);
+            CPU::op_dec(cpu, bus)
+        }
+        OpDex => CPU::op_dex(cpu, bus),
+        OpDey => CPU::op_dey(cpu, bus),
+        OpEor => CPU::op_eor(cpu, bus),
+        OpInc => {
+            cpu.poll_intg(ctrl);
+            CPU::op_inc(cpu, bus)
+        }
+        OpInx => CPU::op_inx(cpu, bus),
+        OpIny => CPU::op_iny(cpu, bus),
+        OpIsc => {
+            cpu.poll_intg(ctrl);
+            CPU::op_isc(cpu, bus)
+        }
+        OpLas => CPU::op_las(cpu, bus),
+        OpLax => CPU::op_lax(cpu, bus),
+        OpLaxImm => CPU::op_lax_imm(cpu, bus),
+        OpLda => CPU::op_lda(cpu, bus),
+        OpLdx => CPU::op_ldx(cpu, bus),
+        OpLdy => CPU::op_ldy(cpu, bus),
+        OpLsr => {
+            cpu.poll_intg(ctrl);
+            CPU::op_lsr(cpu, bus)
+        }
+        OpLsrA => CPU::op_lsr_a(cpu, bus),
+        OpOra => CPU::op_ora(cpu, bus),
+        OpPha => {
+            cpu.poll_intg(ctrl);
+            CPU::op_pha(cpu, bus)
+        }
+        OpPla => CPU::op_pla(cpu, bus),
+        OpPhp => {
+            cpu.poll_intg(ctrl);
+            CPU::op_php(cpu, bus)
+        }
+        OpPlp => CPU::op_plp(cpu, bus),
+        OpRla => {
+            cpu.poll_intg(ctrl);
+            CPU::op_rla(cpu, bus)
+        }
+        OpRol => {
+            cpu.poll_intg(ctrl);
+            CPU::op_rol(cpu, bus)
+        }
+        OpRolA => CPU::op_rol_a(cpu, bus),
+        OpRor => {
+            cpu.poll_intg(ctrl);
+            CPU::op_ror(cpu, bus)
+        }
+        OpRorA => CPU::op_ror_a(cpu, bus),
+        OpRra => {
+            cpu.poll_intg(ctrl);
+            CPU::op_rra(cpu, bus)
+        }
+        OpSbc => CPU::op_sbc(cpu, bus),
+        OpSbx => CPU::op_sbx(cpu, bus),
+        OpSec => CPU::op_sec(cpu, bus),
+        OpSed => CPU::op_sed(cpu, bus),
+        OpSei => CPU::op_sei(cpu, bus),
+        OpSlo => {
+            cpu.poll_intg(ctrl);
+            CPU::op_slo(cpu, bus)
+        }
+        OpSre => {
+            cpu.poll_intg(ctrl);
+            CPU::op_sre(cpu, bus)
+        }
+        OpTas => CPU::op_tas(cpu, bus),
+        OpTax => CPU::op_tax(cpu, bus),
+        OpTay => CPU::op_tay(cpu, bus),
+        OpTsx => CPU::op_tsx(cpu, bus),
+        OpTxa => CPU::op_txa(cpu, bus),
+        OpTxs => CPU::op_txs(cpu, bus),
+        OpTya => CPU::op_tya(cpu, bus),
+        OpXaa => CPU::op_xaa(cpu, bus, ctrl.rdy),
+        OpAhx => {
+            cpu.poll_intg(ctrl);
+            CPU::op_ahx(cpu, bus, ctrl.rdy)
+        }
+        OpShx => {
+            cpu.poll_intg(ctrl);
+            CPU::op_shx(cpu, bus, ctrl.rdy)
+        }
+        OpShy => {
+            cpu.poll_intg(ctrl);
+            CPU::op_shy(cpu, bus, ctrl.rdy)
+        }
+        Bpl => CPU::bpl(cpu, bus),
+        Bmi => CPU::bmi(cpu, bus),
+        Bvc => CPU::bvc(cpu, bus),
+        Bvs => CPU::bvs(cpu, bus),
+        Bcc => CPU::bcc(cpu, bus),
+        Bcs => CPU::bcs(cpu, bus),
+        Bne => CPU::bne(cpu, bus),
+        Beq => CPU::beq(cpu, bus),
+        Branch2 => {
+            cpu.poll_intg(ctrl);
+            CPU::branch_2(cpu, bus)
+        }
+        Brk1 => CPU::brk_1(cpu, bus, ctrl.res),
+        Brk2 => CPU::brk_2(cpu, bus, ctrl.res),
+        Brk3 => CPU::brk_3(cpu, bus, ctrl.res, ctrl.nmi),
+        Brk4 => {
+            ctrl.res = false;
+            CPU::brk_4(cpu, bus)
+        }
+        Brk5 => CPU::brk_5(cpu, bus),
+        Jmp1 => {
+            cpu.poll_intg(ctrl);
+            CPU::jmp_1(cpu, bus)
+        }
+        JmpInd2 => CPU::jmp_ind_2(cpu, bus),
+        JmpInd3 => {
+            cpu.poll_intg(ctrl);
+            CPU::jmp_ind_3(cpu, bus)
+        }
+        Jsr2 => CPU::jsr_2(cpu, bus),
+        Jsr3 => CPU::jsr_3(cpu, bus),
+        Kil1 => CPU::kil_1(cpu, bus),
+        Kil23 => CPU::kil_2_3(cpu, bus),
+        Kil4 => CPU::kil_4(cpu, bus, ctrl.res),
+        Rti3 => CPU::rti_3(cpu, bus),
+        Rti4 => {
+            cpu.poll_intg(ctrl);
+            CPU::rti_4(cpu, bus)
+        }
+        Rts4 => {
+            cpu.poll_intg(ctrl);
+            CPU::rts_4(cpu, bus)
+        }
         NoCycle => *bus,
     }
 }
