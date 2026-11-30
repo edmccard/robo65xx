@@ -105,7 +105,7 @@ enum OpCycle {
     OpTxa,
     OpTxs,
     OpTya,
-    OpXaa,
+    OpAne,
     OpAhx,
     OpShx,
     OpShy,
@@ -128,9 +128,9 @@ enum OpCycle {
     JmpInd3,
     Jsr2,
     Jsr3,
-    Kil1,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam4,
     Rti3,
     Rti4,
     Rts4,
@@ -140,6 +140,7 @@ enum OpCycle {
 use OpCycle::*;
 
 const OP_CYCLES: [OpCycle; 2048] = [
+    // 00 BRK
     DummyPc,
     Brk1,
     Brk2,
@@ -148,6 +149,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     Brk5,
     JumpIndirect,
     NoCycle,
+    // 01 ORA ($nn, X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -156,14 +158,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpOra,
     NoCycle,
     NoCycle,
+    // 02 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 03 SLO ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -172,6 +176,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpSlo,
     EmptyFinal,
+    // 04 NOP $nn
     ReadPc,
     Zp1,
     EmptyFinal,
@@ -180,6 +185,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 05 ORA $nn
     ReadPc,
     Zp1,
     OpOra,
@@ -188,6 +194,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 06 ASL $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -196,6 +203,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 07 SLO $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -204,6 +212,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 08 PHP
     DummyPc,
     OpPhp,
     EmptyFinal,
@@ -212,6 +221,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 09 ORA #nn
     ImmBra0,
     OpOra,
     NoCycle,
@@ -220,6 +230,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 0a ASL A
     Implicit0,
     OpAslA,
     NoCycle,
@@ -228,6 +239,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 0b ANC #nn
     ImmBra0,
     OpAnc,
     NoCycle,
@@ -236,6 +248,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 0c NOP $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -244,6 +257,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 0d ORA $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -252,6 +266,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 0e ASL $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -260,6 +275,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 0f SLO $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -268,6 +284,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 10 BPL
     ImmBra0,
     Bpl,
     Branch2,
@@ -276,6 +293,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 11 ORA ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -284,14 +302,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpOra,
     NoCycle,
     NoCycle,
+    // 12 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 13 SLO ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -300,6 +320,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpSlo,
     EmptyFinal,
+    // 14 NOP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -308,6 +329,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 15 ORA $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -316,6 +338,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 16 ASL $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -324,6 +347,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 17 SLO $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -332,6 +356,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 18 CLC
     Implicit0,
     OpClc,
     NoCycle,
@@ -340,6 +365,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 19 ORA $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -348,6 +374,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 1a NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -356,6 +383,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 1b SLO $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -364,6 +392,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpSlo,
     EmptyFinal,
     NoCycle,
+    // 1c NOP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -372,6 +401,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 1d ORA $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -380,6 +410,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 1e ASL $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -388,6 +419,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpAsl,
     EmptyFinal,
     NoCycle,
+    // 1f SLO $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -396,6 +428,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpSlo,
     EmptyFinal,
     NoCycle,
+    // 20 JSR $nnnn
     ReadPc,
     SubSetVec,
     Jsr2,
@@ -404,6 +437,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     JumpIndirect,
     NoCycle,
     NoCycle,
+    // 21 AND ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -412,14 +446,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpAnd,
     NoCycle,
     NoCycle,
+    // 22 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 23 RLA ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -428,6 +464,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpRla,
     EmptyFinal,
+    // 24 BIT $nn
     ReadPc,
     Zp1,
     OpBit,
@@ -436,6 +473,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 25 AND $nn
     ReadPc,
     Zp1,
     OpAnd,
@@ -444,6 +482,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 26 ROL $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -452,6 +491,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 27 RLA $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -460,6 +500,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 28 PLP
     DummyPc,
     Pop,
     Pull,
@@ -468,6 +509,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 29 AND #nn
     ImmBra0,
     OpAnd,
     NoCycle,
@@ -476,6 +518,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 2a ROL A
     Implicit0,
     OpRolA,
     NoCycle,
@@ -484,6 +527,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 2b ANC #nn
     ImmBra0,
     OpAnc,
     NoCycle,
@@ -492,6 +536,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 2c BIT $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -500,6 +545,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 2d AND $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -508,6 +554,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 2e ROL $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -516,6 +563,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 2f RLA $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -524,6 +572,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 30 BMI
     ImmBra0,
     Bmi,
     Branch2,
@@ -532,6 +581,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 31 AND ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -540,14 +590,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpAnd,
     NoCycle,
     NoCycle,
+    // 32 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 33 RLA ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -556,6 +608,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpRla,
     EmptyFinal,
+    // 34 NOP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -564,6 +617,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 35 AND $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -572,6 +626,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 36 ROL $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -580,6 +635,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 37 RLA $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -588,6 +644,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 38 SEC
     Implicit0,
     OpSec,
     NoCycle,
@@ -596,6 +653,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 39 AND $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -604,6 +662,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 3a NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -612,6 +671,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 3b RLA $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -620,6 +680,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpRla,
     EmptyFinal,
     NoCycle,
+    // 3c NOP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -628,6 +689,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 3d AND $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -636,6 +698,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 3e ROL $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -644,6 +707,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpRol,
     EmptyFinal,
     NoCycle,
+    // 3f RLA $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -652,6 +716,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpRla,
     EmptyFinal,
     NoCycle,
+    // 40 RTI
     DummyPc,
     Pop,
     Pop,
@@ -660,6 +725,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     JumpIndirect,
     NoCycle,
     NoCycle,
+    // 41 EOR ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -668,14 +734,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpEor,
     NoCycle,
     NoCycle,
+    // 42 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 43 SRE ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -684,6 +752,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpSre,
     EmptyFinal,
+    // 44 NOP $nn
     ReadPc,
     Zp1,
     EmptyFinal,
@@ -692,6 +761,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 45 EOR $nn
     ReadPc,
     Zp1,
     OpEor,
@@ -700,6 +770,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 46 LSR $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -708,6 +779,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 47 SRE $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -716,6 +788,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 48 PHA
     DummyPc,
     OpPha,
     EmptyFinal,
@@ -724,6 +797,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 49 EOR #nn
     ImmBra0,
     OpEor,
     NoCycle,
@@ -732,6 +806,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 4a LSR A
     Implicit0,
     OpLsrA,
     NoCycle,
@@ -740,6 +815,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 4b ALR #nn
     Implicit0,
     OpAlrA,
     NoCycle,
@@ -748,6 +824,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 4c JMP $nnnn
     ReadPc,
     Jmp1,
     JumpIndirect,
@@ -756,6 +833,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 4d EOR $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -764,6 +842,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 4e LSR $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -772,6 +851,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 4f SRE $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -780,6 +860,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 50 BVC
     ImmBra0,
     Bvc,
     Branch2,
@@ -788,6 +869,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 51 EOR ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -796,14 +878,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpEor,
     NoCycle,
     NoCycle,
+    // 52 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 53 SRE ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -812,6 +896,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpSre,
     EmptyFinal,
+    // 54 NOP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -820,6 +905,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 55 EOR $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -828,6 +914,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 56 LSR $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -836,6 +923,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 57 SRE $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -844,6 +932,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 58 CLI
     Implicit0,
     OpCli,
     NoCycle,
@@ -852,6 +941,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 59 EOR $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -860,6 +950,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 5a NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -868,6 +959,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 5b SRE $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -876,6 +968,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpSre,
     EmptyFinal,
     NoCycle,
+    // 5c NOP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -884,6 +977,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 5d EOR $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -892,6 +986,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 5e LSR $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -900,6 +995,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpLsr,
     EmptyFinal,
     NoCycle,
+    // 5f SRE $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -908,6 +1004,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpSre,
     EmptyFinal,
     NoCycle,
+    // 60 RTS
     DummyPc,
     Pop,
     Pop,
@@ -916,6 +1013,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 61 ADC ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -924,14 +1022,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpAdc,
     NoCycle,
     NoCycle,
+    // 62 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 63 RRA ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -940,6 +1040,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpRra,
     EmptyFinal,
+    // 64 NOP $nn
     ReadPc,
     Zp1,
     EmptyFinal,
@@ -948,6 +1049,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 65 ADC $nn
     ReadPc,
     Zp1,
     OpAdc,
@@ -956,6 +1058,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 66 ROR $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -964,6 +1067,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 67 RRA $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -972,6 +1076,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 68 PLA
     DummyPc,
     Pop,
     Pull,
@@ -980,6 +1085,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 69 ADC #nn
     ImmBra0,
     OpAdc,
     NoCycle,
@@ -988,6 +1094,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 6a ROR A
     Implicit0,
     OpRorA,
     NoCycle,
@@ -996,6 +1103,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 6b ARR #nn
     ImmBra0,
     OpArr,
     NoCycle,
@@ -1004,6 +1112,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 6c JMP ($nnnn)
     ReadPc,
     GetVec2,
     JmpInd2,
@@ -1012,6 +1121,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 6d ADC $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1020,6 +1130,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 6e ROR $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -1028,6 +1139,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 6f RRA $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -1036,6 +1148,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 70 BVS
     ImmBra0,
     Bvs,
     Branch2,
@@ -1044,6 +1157,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 71 ADC ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1052,14 +1166,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpAdc,
     NoCycle,
     NoCycle,
+    // 72 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 73 RRA ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1068,6 +1184,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpRra,
     EmptyFinal,
+    // 74 NOP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -1076,6 +1193,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 75 ADC $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -1084,6 +1202,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 76 ROR $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1092,6 +1211,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 77 RRA $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1100,6 +1220,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 78 SEI
     Implicit0,
     OpSei,
     NoCycle,
@@ -1108,6 +1229,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 79 ADC $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -1116,6 +1238,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 7a NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -1124,6 +1247,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 7b RRA $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -1132,6 +1256,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpRra,
     EmptyFinal,
     NoCycle,
+    // 7c NOP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -1140,6 +1265,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 7d ADC $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -1148,6 +1274,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 7e ROR $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -1156,6 +1283,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpRor,
     EmptyFinal,
     NoCycle,
+    // 7f RRA $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -1164,6 +1292,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpRra,
     EmptyFinal,
     NoCycle,
+    // 80 NOP #nn
     ImmBra0,
     EmptyFinal,
     NoCycle,
@@ -1172,6 +1301,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 81 STA ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1180,6 +1310,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 82 NOP #nn
     ImmBra0,
     EmptyFinal,
     NoCycle,
@@ -1188,6 +1319,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 83 SAX ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1196,6 +1328,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 84 STY $nn
     ReadPc,
     Sty,
     EmptyFinal,
@@ -1204,6 +1337,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 85 STA $nn
     ReadPc,
     Sta,
     EmptyFinal,
@@ -1212,6 +1346,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 86 STX $nn
     ReadPc,
     Stx,
     EmptyFinal,
@@ -1220,6 +1355,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 87 SAX $nn
     ReadPc,
     Sax,
     EmptyFinal,
@@ -1228,6 +1364,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 88 DEY
     Implicit0,
     OpDey,
     NoCycle,
@@ -1236,6 +1373,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 89 NOP #nn
     ImmBra0,
     EmptyFinal,
     NoCycle,
@@ -1244,6 +1382,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 8a TXA
     Implicit0,
     OpTxa,
     NoCycle,
@@ -1252,14 +1391,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 8b ANE #nn
     ImmBra0,
-    OpXaa,
+    OpAne,
     NoCycle,
     NoCycle,
     NoCycle,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 8c STY $nnnn
     ReadPc,
     GetVec2,
     StyVec2,
@@ -1268,6 +1409,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 8d STA $nnnn
     ReadPc,
     GetVec2,
     StaVec2,
@@ -1276,6 +1418,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 8e STX $nnnn
     ReadPc,
     GetVec2,
     StxVec2,
@@ -1284,6 +1427,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 8f SAX $nnnn
     ReadPc,
     GetVec2,
     SaxVec2,
@@ -1292,6 +1436,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 90 BCC
     ImmBra0,
     Bcc,
     Branch2,
@@ -1300,6 +1445,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 91 STA ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1308,14 +1454,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 92 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // 93 AHX ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1324,6 +1472,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // 94 STY $nn,X
     ReadPc,
     VecZpX,
     StyVec1,
@@ -1332,6 +1481,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 95 STA $nn,X
     ReadPc,
     VecZpX,
     StaVec1,
@@ -1340,6 +1490,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 96 STX $nn,Y
     ReadPc,
     VecZpY,
     StxVec1,
@@ -1348,6 +1499,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 97 SAX $nn,Y
     ReadPc,
     VecZpY,
     SaxVec1,
@@ -1356,6 +1508,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 98 TYA
     Implicit0,
     OpTya,
     NoCycle,
@@ -1364,6 +1517,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 99 STA $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -1372,6 +1526,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 9a TXS
     Implicit0,
     OpTxs,
     NoCycle,
@@ -1380,6 +1535,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 9b TAS $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -1388,6 +1544,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 9c SHY $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -1396,6 +1553,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 9d STA $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -1404,6 +1562,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 9e SHX $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -1412,6 +1571,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // 9f AHX $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -1420,6 +1580,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a0 LDY #nn
     ImmBra0,
     OpLdy,
     NoCycle,
@@ -1428,6 +1589,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a1 LDA ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1436,6 +1598,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpLda,
     NoCycle,
     NoCycle,
+    // a2 LDX #nn
     ImmBra0,
     OpLdx,
     NoCycle,
@@ -1444,6 +1607,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a3 LAX ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1452,6 +1616,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpLax,
     NoCycle,
     NoCycle,
+    // a4 LDY $nn
     ReadPc,
     Zp1,
     OpLdy,
@@ -1460,6 +1625,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a5 LDA $nn
     ReadPc,
     Zp1,
     OpLda,
@@ -1468,6 +1634,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a6 LDX $nn
     ReadPc,
     Zp1,
     OpLdx,
@@ -1476,6 +1643,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a7 LAX $nn
     ReadPc,
     Zp1,
     OpLax,
@@ -1484,6 +1652,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a8 TAY
     Implicit0,
     OpTay,
     NoCycle,
@@ -1492,6 +1661,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // a9 LDA #nn
     ImmBra0,
     OpLda,
     NoCycle,
@@ -1500,6 +1670,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // aa TAX
     Implicit0,
     OpTax,
     NoCycle,
@@ -1508,6 +1679,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ab LAX #nn
     ImmBra0,
     OpLaxImm,
     NoCycle,
@@ -1516,6 +1688,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ac LDY $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1524,6 +1697,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ad LDA $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1532,6 +1706,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ae LDX $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1540,6 +1715,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // af LAX $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1548,6 +1724,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b0 BCS
     ImmBra0,
     Bcs,
     Branch2,
@@ -1556,6 +1733,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b1 LDA ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1564,14 +1742,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpLda,
     NoCycle,
     NoCycle,
+    // b2 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // b3 LAX ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1580,6 +1760,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpLax,
     NoCycle,
     NoCycle,
+    // b4 LDY $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -1588,6 +1769,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b5 LDA $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -1596,6 +1778,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b6 LDX $nn,Y
     ReadPc,
     VecZpY,
     ZpIOperand,
@@ -1604,6 +1787,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b7 LAX $nn,Y
     ReadPc,
     VecZpY,
     ZpIOperand,
@@ -1612,6 +1796,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b8 CLV
     Implicit0,
     OpClv,
     NoCycle,
@@ -1620,6 +1805,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // b9 LDA $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -1628,6 +1814,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ba TSX
     Implicit0,
     OpTsx,
     NoCycle,
@@ -1636,6 +1823,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // bb LAS $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -1644,6 +1832,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // bc LDY $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -1652,6 +1841,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // bd LDA $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -1660,6 +1850,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // be LDX $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -1668,6 +1859,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // bf LAX $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -1676,6 +1868,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c0 CPY #nn
     ImmBra0,
     OpCpy,
     NoCycle,
@@ -1684,6 +1877,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c1 CMP ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1692,6 +1886,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpCmp,
     NoCycle,
     NoCycle,
+    // c2 NOP #nn
     ImmBra0,
     EmptyFinal,
     NoCycle,
@@ -1700,6 +1895,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c3 DCP ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1708,6 +1904,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpDcp,
     EmptyFinal,
+    // c4 CPY $nn
     ReadPc,
     Zp1,
     OpCpy,
@@ -1716,6 +1913,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c5 CMP $nn
     ReadPc,
     Zp1,
     OpCmp,
@@ -1724,6 +1922,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c6 DEC $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -1732,6 +1931,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c7 DCP $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -1740,6 +1940,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c8 INY
     Implicit0,
     OpIny,
     NoCycle,
@@ -1748,6 +1949,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // c9 CMP #nn
     ImmBra0,
     OpCmp,
     NoCycle,
@@ -1756,6 +1958,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ca DEX
     Implicit0,
     OpDex,
     NoCycle,
@@ -1764,6 +1967,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // cb ASX #nn
     ImmBra0,
     OpSbx,
     NoCycle,
@@ -1772,6 +1976,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // cc CPY $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1780,6 +1985,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // cd CMP $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -1788,6 +1994,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ce DEC $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -1796,6 +2003,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // cf DCP $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -1804,6 +2012,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // d0 BNE
     ImmBra0,
     Bne,
     Branch2,
@@ -1812,6 +2021,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // d1 CMP ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1820,14 +2030,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpCmp,
     NoCycle,
     NoCycle,
+    // d2 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // d3 DCP ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -1836,6 +2048,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpDcp,
     EmptyFinal,
+    // d4 NOP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -1844,6 +2057,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // d5 CMP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -1852,6 +2066,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // d6 DEC $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1860,6 +2075,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // d7 DCP $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1868,6 +2084,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // d8 CLD
     Implicit0,
     OpCld,
     NoCycle,
@@ -1876,6 +2093,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // d9 CMP $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -1884,6 +2102,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // da NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -1892,6 +2111,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // db DCP $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -1900,6 +2120,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpDcp,
     EmptyFinal,
     NoCycle,
+    // dc NOP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -1908,6 +2129,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // dd CMP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -1916,6 +2138,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // de DEC $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -1924,6 +2147,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpDec,
     EmptyFinal,
     NoCycle,
+    // df DCP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -1932,6 +2156,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpDcp,
     EmptyFinal,
     NoCycle,
+    // e0 CPX #nn
     ImmBra0,
     OpCpx,
     NoCycle,
@@ -1940,6 +2165,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e1 SBC ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1948,6 +2174,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpSbc,
     NoCycle,
     NoCycle,
+    // e2 NOP #nn
     ImmBra0,
     EmptyFinal,
     NoCycle,
@@ -1956,6 +2183,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e3 ISC ($nn,X)
     ReadPc,
     VecZpX,
     ReadVec,
@@ -1964,6 +2192,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpIsc,
     EmptyFinal,
+    // e4 CPX $nn
     ReadPc,
     Zp1,
     OpCpx,
@@ -1972,6 +2201,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e5 SBC $nn
     ReadPc,
     Zp1,
     OpSbc,
@@ -1980,6 +2210,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e6 INC $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -1988,6 +2219,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e7 ISC $nn
     ReadPc,
     ZpRmw1,
     DummyWrite,
@@ -1996,6 +2228,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e8 INX
     Implicit0,
     OpInx,
     NoCycle,
@@ -2004,6 +2237,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // e9 SBC #nn
     ImmBra0,
     OpSbc,
     NoCycle,
@@ -2012,6 +2246,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ea NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -2020,6 +2255,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // eb SBC #imm
     ImmBra0,
     OpSbc,
     NoCycle,
@@ -2028,6 +2264,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ec CPX $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -2036,6 +2273,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ed SBC $nnnn
     ReadPc,
     GetVec2,
     ReadAddr,
@@ -2044,6 +2282,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // ee INC $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -2052,6 +2291,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // ef ISC $nnnn
     ReadPc,
     GetVec2,
     FollowVec,
@@ -2060,6 +2300,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // f0 BEQ
     ImmBra0,
     Beq,
     Branch2,
@@ -2068,6 +2309,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // f1 SBC ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -2076,14 +2318,16 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpSbc,
     NoCycle,
     NoCycle,
+    // f2 JAM
     DummyPc,
-    Kil1,
-    Kil23,
-    Kil23,
-    Kil4,
+    Jam1,
+    Jam23,
+    Jam23,
+    Jam4,
     NoCycle,
     NoCycle,
     NoCycle,
+    // f3 ISC ($nn),Y
     ReadPc,
     ReadVec1,
     ReadVec2,
@@ -2092,6 +2336,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     DummyWrite,
     OpIsc,
     EmptyFinal,
+    // f4 NOP $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -2100,6 +2345,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // f5 SBC $nn,X
     ReadPc,
     VecZpX,
     ZpIOperand,
@@ -2108,6 +2354,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // f6 INC $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -2116,6 +2363,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // f7 ISC $nn,X
     ReadPc,
     VecZpX,
     ReadVec,
@@ -2124,6 +2372,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     EmptyFinal,
     NoCycle,
     NoCycle,
+    // f8 SED
     Implicit0,
     OpSed,
     NoCycle,
@@ -2132,6 +2381,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // f9 SBC $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVecExtra,
@@ -2140,6 +2390,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // fa NOP
     Implicit0,
     EmptyFinal,
     NoCycle,
@@ -2148,6 +2399,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // fb ISC $nnnn,Y
     ReadPc,
     GetVec2,
     IndYPrepVec,
@@ -2156,6 +2408,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpIsc,
     EmptyFinal,
     NoCycle,
+    // fc NOP $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -2164,6 +2417,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // fd SBC $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVecExtra,
@@ -2172,6 +2426,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     NoCycle,
+    // fe INC $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -2180,6 +2435,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     OpInc,
     EmptyFinal,
     NoCycle,
+    // ff ISC $nnnn,X
     ReadPc,
     GetVec2,
     IndXPrepVec,
@@ -2332,7 +2588,7 @@ pub fn exec(op_cyc: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         }
         OpLas => CPU::op_las(cpu, bus),
         OpLax => CPU::op_lax(cpu, bus),
-        OpLaxImm => CPU::op_lax_imm(cpu, bus),
+        OpLaxImm => CPU::op_lax_imm(cpu, bus, ctrl.rdy),
         OpLda => CPU::op_lda(cpu, bus),
         OpLdx => CPU::op_ldx(cpu, bus),
         OpLdy => CPU::op_ldy(cpu, bus),
@@ -2390,7 +2646,7 @@ pub fn exec(op_cyc: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         OpTxa => CPU::op_txa(cpu, bus),
         OpTxs => CPU::op_txs(cpu, bus),
         OpTya => CPU::op_tya(cpu, bus),
-        OpXaa => CPU::op_xaa(cpu, bus, ctrl.rdy),
+        OpAne => CPU::op_ane(cpu, bus, ctrl.rdy),
         OpAhx => {
             cpu.poll_intg(ctrl);
             CPU::op_ahx(cpu, bus, ctrl.rdy)
@@ -2434,9 +2690,9 @@ pub fn exec(op_cyc: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         }
         Jsr2 => CPU::jsr_2(cpu, bus),
         Jsr3 => CPU::jsr_3(cpu, bus),
-        Kil1 => CPU::kil_1(cpu, bus),
-        Kil23 => CPU::kil_2_3(cpu, bus),
-        Kil4 => CPU::kil_4(cpu, bus, ctrl.res),
+        Jam1 => CPU::jam_1(cpu, bus),
+        Jam23 => CPU::jam_2_3(cpu, bus),
+        Jam4 => CPU::jam_4(cpu, bus, ctrl.res),
         Rti3 => CPU::rti_3(cpu, bus),
         Rti4 => {
             cpu.poll_intg(ctrl);

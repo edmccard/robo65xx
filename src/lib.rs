@@ -211,7 +211,7 @@ impl Display for Flags {
 }
 
 #[derive(Clone, Copy)]
-pub struct Regs {
+pub struct Init {
     pub pc: u16,
     pub a: u8,
     pub x: u8,
@@ -220,7 +220,7 @@ pub struct Regs {
     pub flags: u8,
 }
 
-impl Default for Regs {
+impl Default for Init {
     fn default() -> Self {
         Self {
             pc: 0,
@@ -231,6 +231,14 @@ impl Default for Regs {
             flags: 0b110,
         }
     }
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Magic {
+    pub ane_const_1: u32,
+    pub ane_const_2: u32,
+    pub lax_const_1: u32,
+    pub lax_const_2: u32,
 }
 
 pub struct CPU {
@@ -258,6 +266,14 @@ pub struct CPU {
     nmi_pending: bool,
     // True if an interrupt should be taken.
     intg: bool,
+    // The magic constant for ANE (RDY high)
+    ane_const_1: u32,
+    // The magic constant for ANE (RDY low)
+    ane_const_2: u32,
+    // The magic constant for LAX #nn (RDY high)
+    lax_const_1: u32,
+    // The magic constant for LAX #nn (RDY low)
+    lax_const_2: u32,
 }
 
 impl Display for CPU {
@@ -272,7 +288,7 @@ impl Display for CPU {
 }
 
 impl CPU {
-    pub fn new(regs: &Option<Regs>) -> Self {
+    pub fn new(regs: &Option<Init>, magic: &Magic) -> Self {
         let mut cpu = Self {
             pc: 0,
             flags: Flags(0b110),
@@ -286,6 +302,10 @@ impl CPU {
             irq_pending: false,
             nmi_pending: false,
             intg: false,
+            ane_const_1: magic.ane_const_1,
+            ane_const_2: magic.ane_const_2,
+            lax_const_1: magic.lax_const_1,
+            lax_const_2: magic.lax_const_2,
         };
         if let Some(regs) = regs {
             cpu.a = regs.a as u32;
@@ -328,7 +348,7 @@ impl CPU {
         self.op
     }
 
-    pub fn tick<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
+    pub fn exec<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
     where
         F: Fn(u32, &mut CPU, &Bus, &mut Control) -> Bus,
     {
@@ -360,7 +380,7 @@ impl CPU {
     }
 
     // Read from the stack.
-    fn read_sp(&mut self, bus: &Bus) -> Bus {
+    fn read_sp(&self, bus: &Bus) -> Bus {
         bus.read(self.sp | 0x100)
     }
 
@@ -381,8 +401,12 @@ impl CPU {
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn xaa(data: u32, cpu: &mut Self, _: &Bus, rdy: bool) {
-        let magic = if rdy { 0xee } else { 0xef };
+    fn ane(data: u32, cpu: &mut Self, rdy: bool) {
+        let magic = if rdy {
+            cpu.ane_const_2
+        } else {
+            cpu.ane_const_1
+        };
         CPU::lda((cpu.a | magic) & cpu.x & data, cpu);
     }
 
@@ -648,7 +672,7 @@ impl CPU {
 
 // Cycle operations
 impl CPU {
-    fn peek_pc(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn peek_pc(cpu: &CPU, bus: &Bus) -> Bus {
         bus.read(cpu.pc)
     }
 
@@ -711,7 +735,7 @@ impl CPU {
         bus
     }
 
-    fn read_vec(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn read_vec(cpu: &CPU, bus: &Bus) -> Bus {
         bus.read(cpu.vector)
     }
 
@@ -726,20 +750,19 @@ impl CPU {
         bus
     }
 
-    fn follow_vec(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn follow_vec(cpu: &CPU, bus: &Bus) -> Bus {
         bus.read((bus.data).wrapping_shl(8) | cpu.vector)
     }
 
-    fn follow_vec_x(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn follow_vec_x(cpu: &CPU, bus: &Bus) -> Bus {
         bus.read(cpu.vector.wrapping_add(cpu.x))
     }
 
-    fn follow_vec_y(cpu: &mut CPU, bus: &Bus) -> Bus {
-        // cpu.poll_intg(ctrl);
+    fn follow_vec_y(cpu: &CPU, bus: &Bus) -> Bus {
         bus.read(cpu.vector.wrapping_add(cpu.y))
     }
 
-    fn empty_final(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn empty_final(cpu: &CPU, bus: &Bus) -> Bus {
         bus.fetch(cpu.pc)
     }
 
@@ -749,7 +772,7 @@ impl CPU {
         bus
     }
 
-    fn pull(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn pull(cpu: &CPU, bus: &Bus) -> Bus {
         cpu.read_sp(&bus)
     }
 
@@ -758,73 +781,73 @@ impl CPU {
         cpu.read_sp(&bus)
     }
 
-    fn sta(cpu: &mut CPU, bus: &Bus) -> Bus {
-        CPU::store(cpu.a, cpu, &bus)
+    fn sta(cpu: &CPU, bus: &Bus) -> Bus {
+        CPU::store(cpu.a, &bus)
     }
 
-    fn stx(cpu: &mut CPU, bus: &Bus) -> Bus {
-        CPU::store(cpu.x, cpu, &bus)
+    fn stx(cpu: &CPU, bus: &Bus) -> Bus {
+        CPU::store(cpu.x, &bus)
     }
 
-    fn sty(cpu: &mut CPU, bus: &Bus) -> Bus {
-        CPU::store(cpu.y, cpu, &bus)
+    fn sty(cpu: &CPU, bus: &Bus) -> Bus {
+        CPU::store(cpu.y, bus)
     }
 
-    fn sax(cpu: &mut CPU, bus: &Bus) -> Bus {
-        CPU::store(cpu.a & cpu.x, cpu, &bus)
+    fn sax(cpu: &CPU, bus: &Bus) -> Bus {
+        CPU::store(cpu.a & cpu.x, &bus)
     }
 
-    fn store(src: u32, _cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn store(src: u32, bus: &Bus) -> Bus {
         bus.write(bus.data, src)
     }
 
-    fn sta_vec_1(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sta_vec_1(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_1(cpu.a, cpu, &bus)
     }
 
-    fn stx_vec_1(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn stx_vec_1(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_1(cpu.x, cpu, &bus)
     }
 
-    fn sty_vec_1(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sty_vec_1(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_1(cpu.y, cpu, &bus)
     }
 
-    fn sax_vec_1(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sax_vec_1(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_1(cpu.a & cpu.x, cpu, &bus)
     }
 
     #[inline(always)]
-    fn store_vec_1(src: u32, cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn store_vec_1(src: u32, cpu: &CPU, bus: &Bus) -> Bus {
         bus.write(cpu.vector, src)
     }
 
-    fn sta_vec_2(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sta_vec_2(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_2(cpu.a, cpu, &bus)
     }
 
-    fn stx_vec_2(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn stx_vec_2(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_2(cpu.x, cpu, &bus)
     }
 
-    fn sty_vec_2(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sty_vec_2(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_2(cpu.y, cpu, &bus)
     }
 
-    fn sax_vec_2(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sax_vec_2(cpu: &CPU, bus: &Bus) -> Bus {
         CPU::store_vec_2(cpu.a & cpu.x, cpu, &bus)
     }
 
     #[inline(always)]
-    fn store_vec_2(src: u32, cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn store_vec_2(src: u32, cpu: &CPU, bus: &Bus) -> Bus {
         bus.write((bus.data).wrapping_shl(8) | cpu.vector, src)
     }
 
-    fn sta_vec_x(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sta_vec_x(cpu: &CPU, bus: &Bus) -> Bus {
         bus.write(cpu.vector.wrapping_add(cpu.x), cpu.a)
     }
 
-    fn sta_vec_y(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn sta_vec_y(cpu: &CPU, bus: &Bus) -> Bus {
         bus.write(cpu.vector.wrapping_add(cpu.y), cpu.a)
     }
 
@@ -866,7 +889,6 @@ impl CPU {
     }
 
     fn op_asl(cpu: &mut CPU, bus: &Bus) -> Bus {
-        // cpu.poll_intg(ctrl);
         let data = CPU::asl(bus.data, cpu);
         bus.write(bus.addr, data)
     }
@@ -971,8 +993,13 @@ impl CPU {
         bus.fetch(cpu.pc)
     }
 
-    fn op_lax_imm(cpu: &mut CPU, bus: &Bus) -> Bus {
-        CPU::lax((cpu.a | 0xee) & bus.data, cpu);
+    fn op_lax_imm(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
+        let magic = if rdy {
+            cpu.lax_const_2
+        } else {
+            cpu.lax_const_1
+        };
+        CPU::lax((cpu.a | magic) & bus.data, cpu);
         bus.fetch(cpu.pc)
     }
 
@@ -1129,24 +1156,24 @@ impl CPU {
         bus.fetch(cpu.pc)
     }
 
-    fn op_xaa(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
-        CPU::xaa(bus.data, cpu, &bus, rdy);
+    fn op_ane(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
+        CPU::ane(bus.data, cpu, rdy);
         bus.fetch(cpu.pc)
     }
 
-    fn op_ahx(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
+    fn op_ahx(cpu: &CPU, bus: &Bus, rdy: bool) -> Bus {
         CPU::wacky(cpu.a & cpu.x, cpu.y, cpu, &bus, rdy)
     }
 
-    fn op_shx(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
+    fn op_shx(cpu: &CPU, bus: &Bus, rdy: bool) -> Bus {
         CPU::wacky(cpu.x, cpu.y, cpu, &bus, rdy)
     }
 
-    fn op_shy(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
+    fn op_shy(cpu: &CPU, bus: &Bus, rdy: bool) -> Bus {
         CPU::wacky(cpu.y, cpu.x, cpu, &bus, rdy)
     }
 
-    fn wacky(data: u32, idx: u32, cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
+    fn wacky(data: u32, idx: u32, cpu: &CPU, bus: &Bus, rdy: bool) -> Bus {
         let hi1 = (cpu.vector >> 8).wrapping_add(1);
         let val = if rdy { data } else { data & hi1 };
         if bus.addr != cpu.vector.wrapping_add(idx) {
@@ -1296,15 +1323,15 @@ impl CPU {
         bus
     }
 
-    fn kil_1(_: &mut CPU, bus: &Bus) -> Bus {
+    fn jam_1(_: &mut CPU, bus: &Bus) -> Bus {
         bus.read(0xffff)
     }
 
-    fn kil_2_3(_: &mut CPU, bus: &Bus) -> Bus {
+    fn jam_2_3(_: &mut CPU, bus: &Bus) -> Bus {
         bus.read(0xfffe)
     }
 
-    fn kil_4(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
+    fn jam_4(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
         cpu.op_cycle -= 1;
         if res {
             cpu.intg = true;

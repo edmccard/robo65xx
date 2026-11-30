@@ -14,10 +14,13 @@ fn main() {
     let mut mem = Vec::new();
     file.read_to_end(&mut mem).unwrap();
 
-    let mut cpu = CPU::new(&Some(Regs {
-        pc: 0x400,
-        ..Default::default()
-    }));
+    let mut cpu = CPU::new(
+        &Some(Init {
+            pc: 0x400,
+            ..Default::default()
+        }),
+        &Default::default(),
+    );
     let mut bus = Bus::new(0x400, mem[0x400]);
     let mut ctrl = Control::new();
 
@@ -25,7 +28,7 @@ fn main() {
     loop {
         let prev_pc = cpu.pc();
         loop {
-            cpu.tick(&mut bus, &mut ctrl, nmos::exec);
+            cpu.exec(&mut bus, &mut ctrl, nmos::exec);
             // println!("{} {}", bus, cpu);
             if bus.rw() {
                 bus.set_data(mem[bus.addr as usize]);

@@ -1,5 +1,4 @@
-// TODO: change 0xab "magic constant" for tests
-//       used timed6502 for 0x0b, 0x2b, 0x4b, 0x6b, 0xbb
+// TODO: use timed6502 for 0x0b, 0x2b, 0x4b, 0x6b, 0xbb
 
 use perfect6502_rs::Chip;
 use robo65xx::*;
@@ -15,7 +14,7 @@ enum D {
     None,
 }
 
-type MemF = fn(u8, D, Regs) -> Vec<(usize, Vec<u8>)>;
+type MemF = fn(u8, D, Init) -> Vec<(usize, Vec<u8>)>;
 
 // Values that are zero, positive and negative (in themselves, and after decrement)
 const LOAD_DEC_DATA: &[D] = &[D::M(0x00), D::M(0x01), D::M(0x80)];
@@ -97,7 +96,7 @@ fn run_test(opcode: u8) -> bool {
 
     let (data, memf) = match opcode {
         0xa1 | 0xa5 | 0xa9 | 0xb1 | 0xb5 | 0xa2 | 0xa6 | 0xb6 | 0xa0 | 0xa4 | 0xb4 | 0xa3
-        | 0xa7 | 0xb3 | 0xb7 | 0x8b | 0xc6 | 0xd6 | 0xc7 | 0xd7 | 0xc3 | 0xd3 => {
+        | 0xa7 | 0xab | 0xb3 | 0xb7 | 0x8b | 0xc6 | 0xd6 | 0xc7 | 0xd7 | 0xc3 | 0xd3 => {
             (LOAD_DEC_DATA, mem_two_byte as MemF)
         }
         0xad | 0xbd | 0xb9 | 0xae | 0xbe | 0xac | 0xbc | 0xaf | 0xbf | 0xce | 0xcf | 0xde
@@ -169,8 +168,8 @@ fn run_test(opcode: u8) -> bool {
     true
 }
 
-fn regs_default() -> Regs {
-    Regs {
+fn regs_default() -> Init {
+    Init {
         pc: 0x200,
         a: 0x12,
         x: 0x34,
@@ -180,33 +179,33 @@ fn regs_default() -> Regs {
     }
 }
 
-fn regs_data(flags: u8, data: D) -> Regs {
+fn regs_data(flags: u8, data: D) -> Init {
     match data {
-        D::AM(a, _) => Regs {
+        D::AM(a, _) => Init {
             flags,
             a,
             ..regs_default()
         },
-        D::M(_) | D::None => Regs {
+        D::M(_) | D::None => Init {
             flags,
             ..regs_default()
         },
-        D::A(a) => Regs {
+        D::A(a) => Init {
             flags,
             a,
             ..regs_default()
         },
-        D::X(x) => Regs {
+        D::X(x) => Init {
             flags,
             x,
             ..regs_default()
         },
-        D::Y(y) => Regs {
+        D::Y(y) => Init {
             flags,
             y,
             ..regs_default()
         },
-        D::SP(sp) => Regs {
+        D::SP(sp) => Init {
             flags,
             sp,
             ..regs_default()
@@ -214,11 +213,11 @@ fn regs_data(flags: u8, data: D) -> Regs {
     }
 }
 
-fn mem_one_byte(opcode: u8, _: D, _: Regs) -> Vec<(usize, Vec<u8>)> {
+fn mem_one_byte(opcode: u8, _: D, _: Init) -> Vec<(usize, Vec<u8>)> {
     vec![(0x200, vec![opcode])]
 }
 
-fn mem_branch(opcode: u8, data: D, _: Regs) -> Vec<(usize, Vec<u8>)> {
+fn mem_branch(opcode: u8, data: D, _: Init) -> Vec<(usize, Vec<u8>)> {
     let offset = match data {
         D::M(o) => o,
         _ => unreachable!(),
@@ -226,7 +225,7 @@ fn mem_branch(opcode: u8, data: D, _: Regs) -> Vec<(usize, Vec<u8>)> {
     vec![(0x200, vec![opcode, offset, 0xea])]
 }
 
-fn mem_pull(opcode: u8, data: D, _: Regs) -> Vec<(usize, Vec<u8>)> {
+fn mem_pull(opcode: u8, data: D, _: Init) -> Vec<(usize, Vec<u8>)> {
     let stack = match data {
         D::M(s) => s,
         _ => unreachable!(),
@@ -234,7 +233,7 @@ fn mem_pull(opcode: u8, data: D, _: Regs) -> Vec<(usize, Vec<u8>)> {
     vec![(0x200, vec![opcode]), (0x156, vec![stack])]
 }
 
-fn mem_two_byte(opcode: u8, data: D, regs: Regs) -> Vec<(usize, Vec<u8>)> {
+fn mem_two_byte(opcode: u8, data: D, regs: Init) -> Vec<(usize, Vec<u8>)> {
     assert!(regs.x.abs_diff(regs.y) > 2 && regs.x > 1 && regs.y > 1);
     let vals = match data {
         D::M(v) | D::AM(_, v) => [v; 6],
@@ -270,7 +269,7 @@ fn mem_two_byte(opcode: u8, data: D, regs: Regs) -> Vec<(usize, Vec<u8>)> {
     ]
 }
 
-fn mem_three_byte(opcode: u8, data: D, regs: Regs) -> Vec<(usize, Vec<u8>)> {
+fn mem_three_byte(opcode: u8, data: D, regs: Init) -> Vec<(usize, Vec<u8>)> {
     let vals = match data {
         D::M(v) | D::AM(_, v) => [v; 3],
         _ => {
@@ -298,7 +297,7 @@ fn mem_three_byte(opcode: u8, data: D, regs: Regs) -> Vec<(usize, Vec<u8>)> {
 
 struct TestCase {
     mem: Vec<(usize, Vec<u8>)>,
-    regs: Option<Regs>,
+    regs: Option<Init>,
 }
 
 struct Harness {
@@ -325,7 +324,7 @@ impl Harness {
             Bus::new(0, 0)
         };
 
-        let cpu = CPU::new(&test_case.regs);
+        let cpu = CPU::new(&test_case.regs, &Default::default());
         let ctrl = Control::new();
         let pregs = if let Some(regs) = test_case.regs {
             Some(perfect6502_rs::Regs {
@@ -361,7 +360,7 @@ impl Harness {
     }
 
     fn r_tick(&mut self) {
-        self.cpu.tick(&mut self.bus, &mut self.ctrl, nmos::exec);
+        self.cpu.exec(&mut self.bus, &mut self.ctrl, nmos::exec);
         if self.bus.rw() {
             self.bus.set_data(self.mem[self.bus.addr as usize]);
         } else {
@@ -474,7 +473,7 @@ fn test_flow() {
     // JMP
     let tc = TestCase {
         mem: vec![(0x200, vec![0x4c, 0x10, 0x30]), (0x3010, vec![0xea])],
-        regs: Some(Regs { ..regs_default() }),
+        regs: Some(Init { ..regs_default() }),
     };
     let mut h = Harness::new(&tc);
     h.run();
@@ -492,7 +491,7 @@ fn test_flow() {
                 (0x6060, vec![0xea]),
                 (0x4020, vec![0xea]),
             ],
-            regs: Some(Regs { ..regs_default() }),
+            regs: Some(Init { ..regs_default() }),
         };
         let mut h = Harness::new(&tc);
         h.run();
@@ -501,7 +500,7 @@ fn test_flow() {
     // JSR / RTS
     let tc = TestCase {
         mem: vec![(0x200, vec![0x20, 0x10, 0x30, 0xea]), (0x3010, vec![0x60])],
-        regs: Some(Regs { ..regs_default() }),
+        regs: Some(Init { ..regs_default() }),
     };
     let mut h = Harness::new(&tc);
     h.run();
