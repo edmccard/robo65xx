@@ -480,6 +480,7 @@ impl CPU {
         cpu.flags.update_c(cpu.a & 0x80 != 0);
     }
 
+    #[inline(always)]
     fn adc(data: u32, cpu: &mut Self) {
         if cpu.flags.d() {
             CPU::adc_dec(data, cpu);
@@ -520,6 +521,7 @@ impl CPU {
         cpu.flags.set_nz(cpu.a);
     }
 
+    #[inline(always)]
     fn sbc(data: u32, cpu: &mut Self) {
         if cpu.flags.d() {
             CPU::sbc_dec(data, cpu);
