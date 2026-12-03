@@ -2446,7 +2446,52 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
 ];
 
-pub fn exec(op_cyc: u32, cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+// RDY only stalls when R/W is high, using the value of R/W for the _current_
+// cycle (whuch is set before the t-state shift register is halted), not the
+// value that it had during the previous cycle.
+const READ_CYCLE: [bool; 131] = [
+    true, true, true, true, true, true, true, false, true, true, true, true, true, true, true,
+    true, true, true, true, true, true, true, true, true, true, true, true, true, false, false,
+    false, false, false, false, false, false, false, false, false, false, false, false, true, true,
+    true, true, true, true, true, false, true, true, true, true, true, true, true, true, true,
+    false, false, true, true, true, false, true, true, false, true, true, true, true, true, true,
+    false, true, true, false, true, false, true, false, false, true, false, true, false, true,
+    true, true, true, true, false, false, true, true, true, true, true, true, true, true, false,
+    false, false, true, true, true, true, true, true, true, true, true, false, false, false, true,
+    true, true, true, true, false, false, true, true, true, true, true, true, true,
+];
+
+pub fn tick(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> Bus {
+    let op_cyc = cpu.op << 3 | cpu.op_cycle;
+    let stall = ctrl.rdy && {
+        let read_cyc = READ_CYCLE[op_cyc as usize];
+        let cycle_op = OP_CYCLES[op_cyc as usize];
+        if !read_cyc {
+            // RES changes the writes to the stack in BRK to reads.
+            ctrl.res
+                && (cycle_op == OpCycle::Brk1
+                    || cycle_op == OpCycle::Brk2
+                    || cycle_op == OpCycle::Brk3)
+        } else {
+            // In ANE and LAX immediate, the data bus (which may be being driven
+            // by DMA) is still and-ed with the A and X registers even when stalled.
+            cycle_op != OpCycle::OpAne && cycle_op != OpCycle::OpLaxImm
+        }
+    };
+
+    if !stall {
+        cpu.exec(bus, ctrl, exec);
+    }
+
+    cpu.irq_pending = ctrl.irq;
+    if ctrl.nmi {
+        cpu.nmi_pending = true;
+    }
+    *bus
+}
+
+pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
+    let op_cyc = cpu.op << 3 | cpu.op_cycle;
     let cycle_op = OP_CYCLES[op_cyc as usize];
     match cycle_op {
         Implicit0 => {

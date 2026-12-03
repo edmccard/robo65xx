@@ -28,7 +28,7 @@ fn main() {
     loop {
         let prev_pc = cpu.pc();
         loop {
-            cpu.exec(&mut bus, &mut ctrl, nmos::exec);
+            nmos::tick(&mut cpu, &mut bus, &mut ctrl);
             // println!("{} {}", bus, cpu);
             if bus.rw() {
                 bus.set_data(mem[bus.addr as usize]);

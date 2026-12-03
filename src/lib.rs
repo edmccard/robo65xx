@@ -3,14 +3,14 @@ use std::fmt::Display;
 pub mod nmos;
 
 #[derive(Clone, Copy)]
-pub struct Bus {
+pub struct Bus<const MAX: u32 = 0xffff> {
     pub addr: u32,
     data: u32,
     write: bool,
     sync: bool,
 }
 
-impl Bus {
+impl<const MAX: u32> Bus<MAX> {
     pub fn new(addr: u16, data: u8) -> Self {
         Self {
             addr: addr as u32,
@@ -38,7 +38,7 @@ impl Bus {
 
     fn read(&self, addr: u32) -> Bus {
         Bus {
-            addr: addr & 0xffff,
+            addr: addr & MAX,
             data: self.data,
             write: false,
             sync: false,
@@ -47,7 +47,7 @@ impl Bus {
 
     fn fetch(&self, addr: u32) -> Bus {
         Bus {
-            addr: addr & 0xffff,
+            addr: addr & MAX,
             data: self.data,
             write: false,
             sync: true,
@@ -56,7 +56,7 @@ impl Bus {
 
     fn write(&self, addr: u32, data: u32) -> Bus {
         Bus {
-            addr: addr & 0xffff,
+            addr: addr & MAX,
             data,
             write: true,
             sync: false,
@@ -64,7 +64,7 @@ impl Bus {
     }
 }
 
-impl Display for Bus {
+impl<const MAX: u32> Display for Bus<MAX> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
@@ -350,7 +350,7 @@ impl CPU {
 
     pub fn exec<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
     where
-        F: Fn(u32, &mut CPU, &Bus, &mut Control) -> Bus,
+        F: Fn(&mut CPU, &Bus, &mut Control) -> Bus,
     {
         if bus.sync {
             if self.intg {
@@ -365,12 +365,7 @@ impl CPU {
             self.op_cycle += 1;
         }
 
-        *bus = exec(self.op << 3 | self.op_cycle, self, bus, ctrl);
-
-        self.irq_pending = ctrl.irq;
-        if ctrl.nmi {
-            self.nmi_pending = true;
-        }
+        *bus = exec(self, bus, ctrl);
     }
 
     fn poll_intg(&mut self, ctrl: &Control) {
@@ -401,13 +396,8 @@ impl CPU {
         cpu.flags.set_nz(cpu.a);
     }
 
-    fn ane(data: u32, cpu: &mut Self, rdy: bool) {
-        let magic = if rdy {
-            cpu.ane_const_2
-        } else {
-            cpu.ane_const_1
-        };
-        CPU::lda((cpu.a | magic) & cpu.x & data, cpu);
+    fn ane(data: u32, cpu: &mut Self) {
+        CPU::lda((cpu.a | cpu.ane_const_1) & cpu.x & data, cpu);
     }
 
     fn ldx(data: u32, cpu: &mut Self) {
@@ -996,13 +986,16 @@ impl CPU {
     }
 
     fn op_lax_imm(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
-        let magic = if rdy {
-            cpu.lax_const_2
+        if rdy {
+            let val = (cpu.a | cpu.lax_const_2) & bus.data;
+            cpu.a = val;
+            cpu.x = val;
+            cpu.op_cycle -= 1;
+            *bus
         } else {
-            cpu.lax_const_1
-        };
-        CPU::lax((cpu.a | magic) & bus.data, cpu);
-        bus.fetch(cpu.pc)
+            CPU::lax((cpu.a | cpu.lax_const_1) & bus.data, cpu);
+            bus.fetch(cpu.pc)
+        }
     }
 
     fn op_lda(cpu: &mut CPU, bus: &Bus) -> Bus {
@@ -1159,8 +1152,14 @@ impl CPU {
     }
 
     fn op_ane(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
-        CPU::ane(bus.data, cpu, rdy);
-        bus.fetch(cpu.pc)
+        if rdy {
+            cpu.a = (cpu.a | cpu.ane_const_2) & cpu.x & bus.data;
+            cpu.op_cycle -= 1;
+            *bus
+        } else {
+            CPU::ane(bus.data, cpu);
+            bus.fetch(cpu.pc)
+        }
     }
 
     fn op_ahx(cpu: &CPU, bus: &Bus, rdy: bool) -> Bus {

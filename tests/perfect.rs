@@ -359,6 +359,31 @@ impl Harness {
         harness
     }
 
+    fn poke(&mut self, addr: u16, data: u8) {
+        self.pmem[addr as usize] = data;
+        self.mem[addr as usize] = data;
+    }
+
+    fn tick(&mut self) {
+        self.p_tick();
+        self.r_tick();
+    }
+
+    fn set_rdy(&mut self, s: bool) {
+        self.p6502.set_rdy(s);
+        self.ctrl.rdy = s;
+    }
+
+    fn show_p(&self) -> String {
+        format!("{}", self.p6502)[0..47].into()
+    }
+
+    fn show_r(&self) -> String {
+        let bus = format!("{}", self.bus);
+        let (bus_1, bus_2) = bus.split_once(' ').unwrap();
+        format!("{} {} {} {}", bus_1, self.ctrl, bus_2, self.cpu)[0..47].into()
+    }
+
     fn r_tick(&mut self) {
         self.cpu.exec(&mut self.bus, &mut self.ctrl, nmos::exec);
         if self.bus.rw() {
@@ -378,7 +403,7 @@ impl Harness {
         let mut log = Vec::<String>::new();
         loop {
             self.p_tick();
-            p_log.push(format!("{}", self.p6502)[0..47].into());
+            p_log.push(self.show_p());
             if p_log.len() > 99 {
                 assert!(false, "perfect6502 ran too long");
             }
@@ -388,9 +413,7 @@ impl Harness {
         }
         loop {
             self.r_tick();
-            let bus = format!("{}", self.bus);
-            let (bus_1, bus_2) = bus.split_once(' ').unwrap();
-            log.push(format!("{} {} {} {}", bus_1, self.ctrl, bus_2, self.cpu)[0..47].into());
+            log.push(self.show_r());
             if self.cpu.op() == 0x00 || log.len() > p_log.len() {
                 break;
             }
@@ -460,12 +483,7 @@ fn test_reset() {
         regs: None,
     };
     let h = Harness::new(&test_case);
-    let bus = format!("{}", &h.bus);
-    let (bus_1, bus_2) = bus.split_once(' ').unwrap();
-    assert_eq!(
-        format!("{}", h.p6502)[0..47],
-        format!("{} {} {} {}", bus_1, &h.ctrl, bus_2, &h.cpu)[0..47]
-    );
+    assert_eq!(h.show_p(), h.show_r());
 }
 
 #[test]
@@ -504,6 +522,31 @@ fn test_flow() {
     };
     let mut h = Harness::new(&tc);
     h.run();
+}
+
+#[test]
+fn test_lax_imm_rdy() {
+    let tc = TestCase {
+        mem: vec![(0x200, vec![0xab, 0xff])],
+        regs: Some(Init {
+            a: 0xff,
+            x: 0x0f,
+            ..regs_default()
+        }),
+    };
+    let mut h = Harness::new(&tc);
+    h.tick();
+    assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
+    h.set_rdy(true);
+    h.tick();
+    assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
+    h.poke(0x0201, 0xf0); // simulated DMA control of data bus
+    h.tick();
+    assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
+    h.set_rdy(false);
+    h.poke(0x0201, 0xff);
+    h.tick();
+    assert_eq!(h.show_p(), h.show_r());
 }
 
 #[test]
