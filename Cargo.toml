@@ -11,4 +11,4 @@ repository = "https://github.com/edmccard/robo65xx"
 lto = true
 
 [dev-dependencies]
-perfect6502_rs = { git = "https://github.com/edmccard/perfect6502-rs" }
+perfect6502_rs = "1"

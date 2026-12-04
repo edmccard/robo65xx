@@ -349,7 +349,6 @@ impl Harness {
             pmem,
         };
 
-        // Reset perfect6502.
         if test_case.regs.is_none() {
             // Reset r6502.
             for _ in 0..7 {
@@ -407,7 +406,7 @@ impl Harness {
             if p_log.len() > 99 {
                 assert!(false, "perfect6502 ran too long");
             }
-            if self.p6502.op() == 0x00 {
+            if self.p6502.ir() == 0x00 {
                 break;
             }
         }
@@ -525,28 +524,30 @@ fn test_flow() {
 }
 
 #[test]
-fn test_lax_imm_rdy() {
-    let tc = TestCase {
-        mem: vec![(0x200, vec![0xab, 0xff])],
-        regs: Some(Init {
-            a: 0xff,
-            x: 0x0f,
-            ..regs_default()
-        }),
-    };
-    let mut h = Harness::new(&tc);
-    h.tick();
-    assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
-    h.set_rdy(true);
-    h.tick();
-    assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
-    h.poke(0x0201, 0xf0); // simulated DMA control of data bus
-    h.tick();
-    assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
-    h.set_rdy(false);
-    h.poke(0x0201, 0xff);
-    h.tick();
-    assert_eq!(h.show_p(), h.show_r());
+fn test_ane_lax_rdy() {
+    for opcode in [0x8b, 0xab] {
+        let tc = TestCase {
+            mem: vec![(0x200, vec![opcode, 0xff])],
+            regs: Some(Init {
+                a: 0xff,
+                x: 0x0f,
+                ..regs_default()
+            }),
+        };
+        let mut h = Harness::new(&tc);
+        h.tick();
+        assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
+        h.set_rdy(true);
+        h.tick();
+        assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
+        h.poke(0x0201, 0xf0); // simulated DMA control of data bus
+        h.tick();
+        assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
+        h.set_rdy(false);
+        h.poke(0x0201, 0xff);
+        h.tick();
+        assert_eq!(h.show_p(), h.show_r());
+    }
 }
 
 #[test]
