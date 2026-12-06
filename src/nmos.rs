@@ -816,7 +816,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     NoCycle,
     NoCycle,
     // 4b ALR #nn
-    Implicit0,
+    ImmBra0,
     OpAlrA,
     NoCycle,
     NoCycle,

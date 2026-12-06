@@ -1,6 +1,6 @@
 // TODO: use timed6502 for 0x0b, 0x2b, 0x4b, 0x6b, 0xbb
 
-use perfect6502_rs::Chip;
+use perfect6502_rs::{Backend, Chip};
 use robo65xx::*;
 
 #[derive(Clone, Copy)]
@@ -80,7 +80,7 @@ const INX_DATA: &[D] = &[D::X(0x7f), D::X(0xff), D::X(0x00)];
 const INY_DATA: &[D] = &[D::Y(0x7f), D::Y(0xff), D::Y(0x00)];
 const NO_DATA: &[D] = &[D::None];
 
-fn run_test(opcode: u8) -> bool {
+fn run_test_perfect(opcode: u8) -> bool {
     let flags: &[u8] = match opcode {
         0x08 | 0x18 | 0x38 | 0x48 | 0x58 | 0x78 | 0xb8 | 0xd8 | 0xf8 => {
             // Push and flag ops
@@ -160,7 +160,7 @@ fn run_test(opcode: u8) -> bool {
                 mem: memf(opcode, d, regs),
                 regs: Some(regs),
             };
-            let mut h = Harness::new(&tc);
+            let mut h = Harness::new(Backend::perfect(), &tc);
             h.run();
         }
     }
@@ -310,7 +310,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(test_case: &TestCase) -> Self {
+    fn new(backend: Backend, test_case: &TestCase) -> Self {
         let mut mem = [0u8; 65536];
         let mut pmem = [0u8; 65536];
         for (offset, bytes) in &test_case.mem {
@@ -330,7 +330,7 @@ impl Harness {
         } else {
             None
         };
-        let p6502 = Chip::new(&mut pmem, pregs);
+        let p6502 = Chip::new(backend, &mut pmem, pregs);
 
         let cpu = if test_case.regs.is_some() {
             CPU::new(&test_case.regs, &Default::default())
@@ -497,7 +497,7 @@ fn test_reset() {
         mem: vec![(0x200, vec![0xa9]), (0xfffc, vec![0x00, 0x02])],
         regs: None,
     };
-    let h = Harness::new(&test_case);
+    let h = Harness::new(Backend::perfect(), &test_case);
     assert_eq!(h.show_p(), h.show_r());
 }
 
@@ -508,7 +508,7 @@ fn test_flow() {
         mem: vec![(0x200, vec![0x4c, 0x10, 0x30]), (0x3010, vec![0xea])],
         regs: Some(Init { ..regs_default() }),
     };
-    let mut h = Harness::new(&tc);
+    let mut h = Harness::new(Backend::perfect(), &tc);
     h.run();
 
     // JMP indirect
@@ -526,7 +526,7 @@ fn test_flow() {
             ],
             regs: Some(Init { ..regs_default() }),
         };
-        let mut h = Harness::new(&tc);
+        let mut h = Harness::new(Backend::perfect(), &tc);
         h.run();
     }
 
@@ -535,7 +535,7 @@ fn test_flow() {
         mem: vec![(0x200, vec![0x20, 0x10, 0x30, 0xea]), (0x3010, vec![0x60])],
         regs: Some(Init { ..regs_default() }),
     };
-    let mut h = Harness::new(&tc);
+    let mut h = Harness::new(Backend::perfect(), &tc);
     h.run();
 }
 
@@ -550,7 +550,7 @@ fn test_ane_lax_rdy() {
                 ..regs_default()
             }),
         };
-        let mut h = Harness::new(&tc);
+        let mut h = Harness::new(Backend::perfect(), &tc);
         h.tick();
         assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
         h.set_rdy(true);
@@ -569,8 +569,46 @@ fn test_ane_lax_rdy() {
 #[test]
 fn test_all() {
     for opcode in 0..=255 {
-        if !run_test(opcode) {
-            println!("SKIPPED {:02x}", opcode);
+        if !run_test_perfect(opcode) {
+            print!("SKIPPED {:02x}", opcode);
+            if [0x20, 0x4c, 0x60, 0x6c].contains(&opcode) {
+                println!(" -- test_flow");
+            } else if [0x0b, 0x2b, 0x4b, 0x6b, 0xbb].contains(&opcode) {
+                println!(" -- test_timed");
+            } else {
+                println!();
+            }
+        }
+    }
+}
+
+#[test]
+fn test_timed() {
+    let flags: &[u8] = &[0b00000000, 0b11111111];
+    let (data, memf) = (LOAD_DEC_DATA, mem_two_byte as MemF);
+    for &flag in flags {
+        for &d in data {
+            for opcode in [0x0b, 0x2b, 0x4b, 0x6b] {
+                let regs = regs_data(flag, d);
+                let tc = TestCase {
+                    mem: memf(opcode, d, regs),
+                    regs: Some(regs),
+                };
+                let mut h = Harness::new(Backend::timed(), &tc);
+                h.run();
+            }
+        }
+    }
+    let (data, memf) = (SP_DATA, mem_three_byte as MemF);
+    for &flag in flags {
+        for &d in data {
+            let regs = regs_data(flag, d);
+            let tc = TestCase {
+                mem: memf(0xbb, d, regs),
+                regs: Some(regs),
+            };
+            let mut h = Harness::new(Backend::timed(), &tc);
+            h.run();
         }
     }
 }
