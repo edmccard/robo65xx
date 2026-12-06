@@ -1,5 +1,6 @@
 use std::fmt::Display;
 
+pub mod cmos;
 pub mod nmos;
 
 #[derive(Clone, Copy)]
@@ -1238,8 +1239,9 @@ impl CPU {
     }
 
     fn brk_1(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
-        cpu.pc = cpu.pc.wrapping_add(1);
-        let res = res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
+        if !cpu.intg {
+            cpu.pc = cpu.pc.wrapping_add(1);
+        }
         let bus = if res {
             cpu.read_sp(&bus)
         } else {
@@ -1250,7 +1252,6 @@ impl CPU {
     }
 
     fn brk_2(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
-        let res = res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
         let bus = if res {
             cpu.read_sp(&bus)
         } else {
@@ -1261,11 +1262,11 @@ impl CPU {
     }
 
     fn brk_3(cpu: &mut CPU, bus: &Bus, res: bool, nmi: bool) -> Bus {
-        let res = res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-        // ??? is this here or at end of prev cycle?
         if res {
             cpu.vector = 0xfffc;
         } else if cpu.nmi_pending || nmi {
+            // if NMI is or has become active during the interrupt sequence,
+            // it will override IRQ and "hijack" BRK
             cpu.vector = 0xfffa;
         } else {
             cpu.vector = 0xfffe;
@@ -1283,9 +1284,9 @@ impl CPU {
     }
 
     fn brk_4(cpu: &mut CPU, bus: &Bus) -> Bus {
-        // ??? is this here or at start of next cycle?
         cpu.flags.update_i(true);
         cpu.intg = false;
+        cpu.nmi_pending = false;
         bus.read(cpu.vector)
     }
 
@@ -1293,7 +1294,16 @@ impl CPU {
         let vec_lo = bus.data;
         let bus = bus.read(cpu.vector.wrapping_add(1));
         cpu.vector = vec_lo;
+        cpu.intg = false;
+        cpu.nmi_pending = false;
         bus
+    }
+
+    fn brk_6(cpu: &mut CPU, bus: &Bus) -> Bus {
+        cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
+        cpu.intg = false;
+        cpu.nmi_pending = false;
+        bus.fetch(cpu.pc)
     }
 
     fn jmp_1(cpu: &mut CPU, bus: &Bus) -> Bus {

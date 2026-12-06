@@ -300,6 +300,22 @@ struct TestCase {
     regs: Option<Init>,
 }
 
+#[derive(Clone, Copy)]
+enum StopTest {
+    Op(u8),
+    Cycles(u32),
+}
+
+#[derive(Clone, Copy)]
+enum Sig {
+    Rdy,
+    Nmi,
+    Irq,
+    Res,
+}
+
+type SigChange = (u32, Sig, bool);
+
 struct Harness {
     cpu: CPU,
     bus: Bus,
@@ -400,7 +416,7 @@ impl Harness {
     }
 
     fn r_tick(&mut self) {
-        self.cpu.exec(&mut self.bus, &mut self.ctrl, nmos::exec);
+        nmos::tick(&mut self.cpu, &mut self.bus, &mut self.ctrl);
         if self.bus.rw() {
             self.bus.set_data(self.mem[self.bus.addr as usize]);
         } else {
@@ -413,23 +429,93 @@ impl Harness {
         self.p6502.step(&mut self.pmem);
     }
 
-    fn run(&mut self) {
+    fn run(&mut self) -> (Vec<String>, Vec<String>) {
+        self.run_signals_until(StopTest::Op(0x00), &[])
+    }
+
+    fn run_signals_until(
+        &mut self,
+        stop: StopTest,
+        sigs: &[SigChange],
+    ) -> (Vec<String>, Vec<String>) {
         let mut p_log = Vec::<String>::new();
         let mut log = Vec::<String>::new();
+        let mut cycles = 0;
+        let mut sigindex = 0;
         loop {
+            match stop {
+                StopTest::Cycles(c) => {
+                    if c == cycles {
+                        break;
+                    }
+                }
+                _ => {}
+            };
+
+            while sigindex < sigs.len() && cycles == sigs[sigindex].0 {
+                match sigs[sigindex].1 {
+                    Sig::Irq => self.p6502.set_irq(sigs[sigindex].2),
+                    Sig::Nmi => self.p6502.set_nmi(sigs[sigindex].2),
+                    Sig::Rdy => self.p6502.set_rdy(sigs[sigindex].2),
+                    Sig::Res => self.p6502.set_res(sigs[sigindex].2),
+                };
+                sigindex += 1;
+            }
+
             self.p_tick();
             p_log.push(self.show_p());
+            cycles += 1;
+
+            match stop {
+                StopTest::Op(op) => {
+                    if self.p6502.ir() == op {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+
             if p_log.len() > 99 {
                 assert!(false, "perfect6502 ran too long");
             }
-            if self.p6502.ir() == 0x00 {
-                break;
-            }
         }
+
+        cycles = 0;
+        sigindex = 0;
         loop {
+            match stop {
+                StopTest::Cycles(c) => {
+                    if c == cycles {
+                        break;
+                    }
+                }
+                _ => {}
+            };
+
+            while sigindex < sigs.len() && cycles == sigs[sigindex].0 {
+                match sigs[sigindex].1 {
+                    Sig::Irq => self.ctrl.irq = sigs[sigindex].2,
+                    Sig::Nmi => self.ctrl.nmi = sigs[sigindex].2,
+                    Sig::Rdy => self.ctrl.rdy = sigs[sigindex].2,
+                    Sig::Res => self.ctrl.res = sigs[sigindex].2,
+                };
+                sigindex += 1;
+            }
+
             self.r_tick();
             log.push(self.show_r());
-            if self.cpu.op() == 0x00 || log.len() > p_log.len() {
+            cycles += 1;
+
+            match stop {
+                StopTest::Op(op) => {
+                    if self.cpu.op() == op as u32 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+
+            if log.len() > p_log.len() {
                 break;
             }
         }
@@ -458,15 +544,19 @@ impl Harness {
             }
             assert!(false, "{}", msg);
         }
-        let p_regs = &p_log.last().unwrap()[19..47];
-        let regs = &log.last().unwrap()[19..47];
-        let op = &log[log.len() - 2][19..21];
-        if p_regs != regs {
-            let i = log.len() - 1;
-            let mut msg = format!("{:2} {} {}\n   ", i, op, &p_regs[3..]);
-            msg.push_str(&Harness::log_diff(p_regs, regs));
-            assert!(false, "{}", msg);
+
+        if let StopTest::Op(_) = stop {
+            let p_regs = &p_log.last().unwrap()[19..47];
+            let regs = &log.last().unwrap()[19..47];
+            let op = &log[log.len() - 2][19..21];
+            if p_regs != regs {
+                let i = log.len() - 1;
+                let mut msg = format!("{:2} {} {}\n   ", i, op, &p_regs[3..]);
+                msg.push_str(&Harness::log_diff(p_regs, regs));
+                assert!(false, "{}", msg);
+            }
         }
+        (p_log, log)
     }
 
     fn log_diff(p: &str, r: &str) -> String {
@@ -499,6 +589,25 @@ fn test_reset() {
     };
     let h = Harness::new(Backend::perfect(), &test_case);
     assert_eq!(h.show_p(), h.show_r());
+}
+
+#[test]
+fn test_jam() {
+    for opcode in [
+        0x02, 0x12, 0x22, 0x32, 0x42, 0x52, 0x62, 0x72, 0x92, 0xb2, 0xd2, 0xf2,
+    ] {
+        for flags in [0b00000000, 0b11111111] {
+            let test_case = TestCase {
+                mem: vec![(0x200, vec![opcode, 0xea])],
+                regs: Some(Init {
+                    flags,
+                    ..regs_default()
+                }),
+            };
+            let mut h = Harness::new(Backend::perfect(), &test_case);
+            h.run_signals_until(StopTest::Cycles(6), &[]);
+        }
+    }
 }
 
 #[test]
@@ -567,6 +676,71 @@ fn test_ane_lax_rdy() {
 }
 
 #[test]
+fn test_brk() {
+    let tc = TestCase {
+        mem: vec![
+            (0x200, vec![0x00, 0x00, 0xea]),
+            (0xfffa, vec![0x00, 0xc0, 0x00, 0xd0, 0x00, 0xe0]),
+            (0xc000, vec![0x40]),
+            (0xd000, vec![0x40]),
+            (0xe000, vec![0x40]),
+        ],
+        regs: Some(Init { ..regs_default() }),
+    };
+
+    // NMI "hijack"
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(7),
+        &[(3, Sig::Nmi, true), (4, Sig::Nmi, false)],
+    );
+
+    // "Lost" NMI
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(13),
+        &[(4, Sig::Nmi, true), (6, Sig::Nmi, false)],
+    );
+}
+
+#[test]
+fn test_irq_nmi() {
+    let tc = TestCase {
+        mem: vec![(0x200, vec![0x58, 0xea, 0x4c, 0x00, 0x02, 0xea])],
+        regs: Some(Init { ..regs_default() }),
+    };
+
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(8),
+        &[(2, Sig::Irq, true), (5, Sig::Irq, false)],
+    );
+
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(8),
+        &[(3, Sig::Irq, true), (6, Sig::Irq, false)],
+    );
+
+    let tc = TestCase {
+        mem: vec![(0x200, vec![0x78, 0xea, 0x4c, 0x00, 0x02, 0xea])],
+        regs: Some(Init { ..regs_default() }),
+    };
+
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(8),
+        &[(2, Sig::Nmi, true), (3, Sig::Nmi, false)],
+    );
+
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(8),
+        &[(3, Sig::Nmi, true), (4, Sig::Nmi, false)],
+    );
+}
+
+#[test]
 fn test_all() {
     for opcode in 0..=255 {
         if !run_test_perfect(opcode) {
@@ -575,6 +749,8 @@ fn test_all() {
                 println!(" -- test_flow");
             } else if [0x0b, 0x2b, 0x4b, 0x6b, 0xbb].contains(&opcode) {
                 println!(" -- test_timed");
+            } else if [0x00, 0x40].contains(&opcode) {
+                println!(" -- test_brk");
             } else {
                 println!();
             }

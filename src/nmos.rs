@@ -123,6 +123,7 @@ enum OpCycle {
     Brk3,
     Brk4,
     Brk5,
+    Brk6,
     Jmp1,
     JmpInd2,
     JmpInd3,
@@ -147,7 +148,7 @@ const OP_CYCLES: [OpCycle; 2048] = [
     Brk3,
     Brk4,
     Brk5,
-    JumpIndirect,
+    Brk6,
     NoCycle,
     // 01 ORA ($nn, X)
     ReadPc,
@@ -2464,8 +2465,8 @@ const READ_CYCLE: [bool; 131] = [
 pub fn tick(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> Bus {
     let op_cyc = cpu.op << 3 | cpu.op_cycle;
     let stall = ctrl.rdy && {
-        let read_cyc = READ_CYCLE[op_cyc as usize];
         let cycle_op = OP_CYCLES[op_cyc as usize];
+        let read_cyc = READ_CYCLE[cycle_op as usize];
         if !read_cyc {
             // RES changes the writes to the stack in BRK to reads.
             ctrl.res
@@ -2479,13 +2480,13 @@ pub fn tick(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> Bus {
         }
     };
 
-    if !stall {
-        cpu.exec(bus, ctrl, exec);
-    }
-
     cpu.irq_pending = ctrl.irq;
     if ctrl.nmi {
         cpu.nmi_pending = true;
+    }
+
+    if !stall {
+        cpu.exec(bus, ctrl, exec);
     }
     *bus
 }
@@ -2724,6 +2725,7 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
             CPU::brk_4(cpu, bus)
         }
         Brk5 => CPU::brk_5(cpu, bus),
+        Brk6 => CPU::brk_6(cpu, bus),
         Jmp1 => {
             cpu.poll_intg(ctrl);
             CPU::jmp_1(cpu, bus)
