@@ -318,14 +318,6 @@ impl Harness {
             pmem[*offset..*offset + bytes.len()].copy_from_slice(&bytes);
         }
 
-        let bus = if let Some(regs) = test_case.regs {
-            Bus::new(regs.pc, pmem[regs.pc as usize])
-        } else {
-            Bus::new(0, 0)
-        };
-
-        let cpu = CPU::new(&test_case.regs, &Default::default());
-        let ctrl = Control::new();
         let pregs = if let Some(regs) = test_case.regs {
             Some(perfect6502_rs::Regs {
                 pc: regs.pc,
@@ -339,6 +331,30 @@ impl Harness {
             None
         };
         let p6502 = Chip::new(&mut pmem, pregs);
+
+        let cpu = if test_case.regs.is_some() {
+            CPU::new(&test_case.regs, &Default::default())
+        } else {
+            let pregs = p6502.initial_regs();
+            let regs = Some(Init {
+                pc: pregs.pc,
+                a: pregs.a,
+                x: pregs.x,
+                y: pregs.y,
+                sp: pregs.sp,
+                flags: pregs.p,
+            });
+            CPU::new(&regs, &Default::default())
+        };
+        let bus = if let Some(regs) = test_case.regs {
+            Bus::new(regs.pc, pmem[regs.pc as usize])
+        } else {
+            Bus::new(0, 0)
+        };
+        let mut ctrl = Control::new();
+        if test_case.regs.is_none() {
+            ctrl.res = true;
+        }
 
         let mut harness = Self {
             cpu,
