@@ -2447,15 +2447,17 @@ const OP_CYCLES: [OpCycle; 2048] = [
 ];
 
 pub fn tick(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> Bus {
+    cpu.nmi_history = cpu.nmi_history.wrapping_shl(1) | ctrl.nmi as u8;
+    cpu.irq_pending = ctrl.irq;
+    if cpu.nmi_history & 0b11 == 0b01 {
+        cpu.nmi_pending = true;
+    }
+
     // The 65c02 can stall on any cycle.
     if !ctrl.rdy {
         cpu.exec(bus, ctrl, exec);
     }
 
-    cpu.irq_pending = ctrl.irq;
-    if ctrl.nmi {
-        cpu.nmi_pending = true;
-    }
     *bus
 }
 
@@ -2686,8 +2688,8 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
             CPU::branch_2(cpu, bus)
         }
         Brk1 => CPU::brk_1(cpu, bus, ctrl.res),
-        Brk2 => CPU::brk_2(cpu, bus, ctrl.res),
-        Brk3 => brk_3(cpu, bus, ctrl.res),
+        Brk2 => brk_2(cpu, bus, ctrl.res),
+        Brk3 => CPU::brk_3(cpu, bus, ctrl.res),
         Brk4 => {
             ctrl.res = false;
             brk_4(cpu, bus)
@@ -2720,10 +2722,14 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
     }
 }
 
-fn brk_3(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
-    // "Power-on" reset is represented by intg true without pending interrupt
-    let res = res || (cpu.intg & !(cpu.nmi_pending || cpu.irq_pending));
-    // ??? is this here or at end of prev cycle?
+fn brk_2(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
+    let bus = if res {
+        cpu.read_sp(&bus)
+    } else {
+        cpu.write_sp(&bus, cpu.pc & 0xff)
+    };
+    cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+
     if res {
         cpu.vector = 0xfffc;
     } else if cpu.nmi_pending && cpu.intg {
@@ -2733,14 +2739,6 @@ fn brk_3(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
         cpu.vector = 0xfffe;
     }
 
-    let bus = if res {
-        cpu.read_sp(&bus)
-    } else if cpu.intg {
-        cpu.write_sp(&bus, cpu.flags.0 & 0b1110_1111)
-    } else {
-        cpu.write_sp(&bus, cpu.flags.0 | 0b0011_0000)
-    };
-    cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
     bus
 }
 
@@ -2748,6 +2746,5 @@ fn brk_4(cpu: &mut CPU, bus: &Bus) -> Bus {
     // ??? is this here or at start of next cycle?
     cpu.flags.update_i(true);
     cpu.flags.update_d(false);
-    cpu.intg = false;
     bus.read(cpu.vector)
 }

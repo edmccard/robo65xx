@@ -2480,14 +2480,17 @@ pub fn tick(cpu: &mut CPU, bus: &mut Bus, ctrl: &mut Control) -> Bus {
         }
     };
 
-    cpu.irq_pending = ctrl.irq;
-    if ctrl.nmi {
-        cpu.nmi_pending = true;
-    }
+    cpu.nmi_history = cpu.nmi_history.wrapping_shl(1) | ctrl.nmi as u8;
 
     if !stall {
         cpu.exec(bus, ctrl, exec);
     }
+
+    cpu.irq_pending = ctrl.irq;
+    if cpu.nmi_history & 0b11 == 0b01 {
+        cpu.nmi_pending = true;
+    }
+
     *bus
 }
 
@@ -2718,8 +2721,8 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
             CPU::branch_2(cpu, bus)
         }
         Brk1 => CPU::brk_1(cpu, bus, ctrl.res),
-        Brk2 => CPU::brk_2(cpu, bus, ctrl.res),
-        Brk3 => CPU::brk_3(cpu, bus, ctrl.res, ctrl.nmi),
+        Brk2 => CPU::brk_2(cpu, bus, ctrl.res, ctrl.nmi),
+        Brk3 => CPU::brk_3(cpu, bus, ctrl.res),
         Brk4 => {
             ctrl.res = false;
             CPU::brk_4(cpu, bus)

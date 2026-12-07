@@ -302,19 +302,17 @@ struct TestCase {
 
 #[derive(Clone, Copy)]
 enum StopTest {
-    Op(u8),
-    Cycles(u32),
+    Op(u8),      // run until a certain opcode is in the instruction register
+    Cycles(u32), // run a certain number of cycles
 }
 
 #[derive(Clone, Copy)]
-enum Sig {
-    Rdy,
+enum Intr {
     Nmi,
     Irq,
-    Res,
 }
 
-type SigChange = (u32, Sig, bool);
+type IntrChange = (u32, Intr, bool);
 
 struct Harness {
     cpu: CPU,
@@ -436,7 +434,7 @@ impl Harness {
     fn run_signals_until(
         &mut self,
         stop: StopTest,
-        sigs: &[SigChange],
+        sigs: &[IntrChange],
     ) -> (Vec<String>, Vec<String>) {
         let mut p_log = Vec::<String>::new();
         let mut log = Vec::<String>::new();
@@ -452,17 +450,16 @@ impl Harness {
                 _ => {}
             };
 
+            self.p6502.step(&mut self.pmem);
             while sigindex < sigs.len() && cycles == sigs[sigindex].0 {
                 match sigs[sigindex].1 {
-                    Sig::Irq => self.p6502.set_irq(sigs[sigindex].2),
-                    Sig::Nmi => self.p6502.set_nmi(sigs[sigindex].2),
-                    Sig::Rdy => self.p6502.set_rdy(sigs[sigindex].2),
-                    Sig::Res => self.p6502.set_res(sigs[sigindex].2),
+                    Intr::Irq => self.p6502.set_irq(sigs[sigindex].2),
+                    Intr::Nmi => self.p6502.set_nmi(sigs[sigindex].2),
                 };
                 sigindex += 1;
             }
+            self.p6502.step(&mut self.pmem);
 
-            self.p_tick();
             p_log.push(self.show_p());
             cycles += 1;
 
@@ -494,10 +491,8 @@ impl Harness {
 
             while sigindex < sigs.len() && cycles == sigs[sigindex].0 {
                 match sigs[sigindex].1 {
-                    Sig::Irq => self.ctrl.irq = sigs[sigindex].2,
-                    Sig::Nmi => self.ctrl.nmi = sigs[sigindex].2,
-                    Sig::Rdy => self.ctrl.rdy = sigs[sigindex].2,
-                    Sig::Res => self.ctrl.res = sigs[sigindex].2,
+                    Intr::Irq => self.ctrl.irq = sigs[sigindex].2,
+                    Intr::Nmi => self.ctrl.nmi = sigs[sigindex].2,
                 };
                 sigindex += 1;
             }
@@ -692,14 +687,28 @@ fn test_brk() {
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
         StopTest::Cycles(7),
-        &[(3, Sig::Nmi, true), (4, Sig::Nmi, false)],
+        &[(2, Intr::Nmi, true), (3, Intr::Nmi, false)],
     );
 
     // "Lost" NMI
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
         StopTest::Cycles(13),
-        &[(4, Sig::Nmi, true), (6, Sig::Nmi, false)],
+        &[(3, Intr::Nmi, true), (5, Intr::Nmi, false)],
+    );
+
+    // NMI pulse long enough to not be "lost"
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(13),
+        &[(3, Intr::Nmi, true), (6, Intr::Nmi, false)],
+    );
+
+    // NMI taken (after "lost" window)
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(13),
+        &[(4, Intr::Nmi, true), (6, Intr::Nmi, false)],
     );
 }
 
@@ -710,16 +719,18 @@ fn test_irq_nmi() {
         regs: Some(Init { ..regs_default() }),
     };
 
+    // IRQ active for single cycle on T0
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
         StopTest::Cycles(8),
-        &[(2, Sig::Irq, true), (5, Sig::Irq, false)],
+        &[(5, Intr::Irq, true), (6, Intr::Irq, false)],
     );
 
+    // IRQ active for single cycle before T0
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
         StopTest::Cycles(8),
-        &[(3, Sig::Irq, true), (6, Sig::Irq, false)],
+        &[(4, Intr::Irq, true), (5, Intr::Irq, false)],
     );
 
     let tc = TestCase {
@@ -727,16 +738,20 @@ fn test_irq_nmi() {
         regs: Some(Init { ..regs_default() }),
     };
 
+    // TODO: we want nmi active 1 cycle anytime before T0
+    //                          1 cycle on T0
+    //                          1 cycle after T0
+
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
         StopTest::Cycles(8),
-        &[(2, Sig::Nmi, true), (3, Sig::Nmi, false)],
+        &[(2, Intr::Nmi, true), (3, Intr::Nmi, false)],
     );
 
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
         StopTest::Cycles(8),
-        &[(3, Sig::Nmi, true), (4, Sig::Nmi, false)],
+        &[(3, Intr::Nmi, true), (4, Intr::Nmi, false)],
     );
 }
 

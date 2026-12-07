@@ -263,6 +263,8 @@ pub struct CPU {
     op: u32,
     // True if irq was active on the previous cycle
     irq_pending: bool,
+    // Records nmi transitions.
+    nmi_history: u8,
     // True if nmi has crossed from inactive to active.
     nmi_pending: bool,
     // True if an interrupt should be taken.
@@ -301,6 +303,7 @@ impl CPU {
             sp: 0xc0,
             op: 0,
             irq_pending: false,
+            nmi_history: 0,
             nmi_pending: false,
             intg: false,
             ane_const_1: magic.ane_const_1,
@@ -1251,17 +1254,14 @@ impl CPU {
         bus
     }
 
-    fn brk_2(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
+    fn brk_2(cpu: &mut CPU, bus: &Bus, res: bool, nmi: bool) -> Bus {
         let bus = if res {
             cpu.read_sp(&bus)
         } else {
             cpu.write_sp(&bus, cpu.pc & 0xff)
         };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-        bus
-    }
 
-    fn brk_3(cpu: &mut CPU, bus: &Bus, res: bool, nmi: bool) -> Bus {
         if res {
             cpu.vector = 0xfffc;
         } else if cpu.nmi_pending || nmi {
@@ -1272,6 +1272,10 @@ impl CPU {
             cpu.vector = 0xfffe;
         }
 
+        bus
+    }
+
+    fn brk_3(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
         let bus = if res {
             cpu.read_sp(&bus)
         } else if cpu.intg {
@@ -1280,13 +1284,13 @@ impl CPU {
             cpu.write_sp(&bus, cpu.flags.0 | 0b0011_0000)
         };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
+        // cpu.intg = false;
+        // cpu.nmi_pending = false;
         bus
     }
 
     fn brk_4(cpu: &mut CPU, bus: &Bus) -> Bus {
         cpu.flags.update_i(true);
-        cpu.intg = false;
-        cpu.nmi_pending = false;
         bus.read(cpu.vector)
     }
 
@@ -1295,14 +1299,14 @@ impl CPU {
         let bus = bus.read(cpu.vector.wrapping_add(1));
         cpu.vector = vec_lo;
         cpu.intg = false;
-        cpu.nmi_pending = false;
+        if cpu.nmi_history & 0b1 == 0b0 {
+            cpu.nmi_pending = false;
+        }
         bus
     }
 
     fn brk_6(cpu: &mut CPU, bus: &Bus) -> Bus {
         cpu.pc = (bus.data).wrapping_shl(8) | cpu.vector;
-        cpu.intg = false;
-        cpu.nmi_pending = false;
         bus.fetch(cpu.pc)
     }
 
