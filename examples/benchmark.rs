@@ -31,9 +31,9 @@ fn main() {
             nmos::tick(&mut cpu, &mut bus, &mut ctrl);
             // println!("{} {}", bus, cpu);
             if bus.rw() {
-                bus.set_data(mem[bus.addr as usize]);
+                bus.data = mem[bus.addr as usize] as u32;
             } else {
-                mem[bus.addr as usize] = bus.data();
+                mem[bus.addr as usize] = bus.data as u8;
             }
             if bus.sync() {
                 break;

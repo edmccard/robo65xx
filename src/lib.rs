@@ -1,12 +1,11 @@
 use std::fmt::Display;
 
-pub mod cmos;
 pub mod nmos;
 
 #[derive(Clone, Copy)]
 pub struct Bus<const MAX: u32 = 0xffff> {
     pub addr: u32,
-    data: u32,
+    pub data: u32,
     write: bool,
     sync: bool,
 }
@@ -19,14 +18,6 @@ impl<const MAX: u32> Bus<MAX> {
             write: false,
             sync: true,
         }
-    }
-
-    pub fn set_data(&mut self, data: u8) {
-        self.data = data as u32;
-    }
-
-    pub fn data(&self) -> u8 {
-        self.data as u8
     }
 
     pub fn rw(&self) -> bool {
@@ -92,7 +83,7 @@ impl Control {
             irq: false,
             nmi: false,
             res: false,
-            rdy: false,
+            rdy: true,
         }
     }
 }
@@ -105,7 +96,7 @@ impl Display for Control {
             if self.res { "R" } else { "r" },
             if self.nmi { "N" } else { "n" },
             if self.irq { "I" } else { "i" },
-            if self.rdy { "*" } else { "," },
+            if !self.rdy { "*" } else { "," },
         )
     }
 }
@@ -350,6 +341,10 @@ impl CPU {
 
     pub fn op(&self) -> u32 {
         self.op
+    }
+
+    pub fn intg(&self) -> bool {
+        self.intg
     }
 
     pub fn exec<F>(&mut self, bus: &mut Bus, ctrl: &mut Control, exec: F)
@@ -990,7 +985,7 @@ impl CPU {
     }
 
     fn op_lax_imm(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
-        if rdy {
+        if !rdy {
             let val = (cpu.a | cpu.lax_const_2) & bus.data;
             cpu.a = val;
             cpu.x = val;
@@ -1156,7 +1151,7 @@ impl CPU {
     }
 
     fn op_ane(cpu: &mut CPU, bus: &Bus, rdy: bool) -> Bus {
-        if rdy {
+        if !rdy {
             cpu.a = (cpu.a | cpu.ane_const_2) & cpu.x & bus.data;
             cpu.op_cycle -= 1;
             *bus
@@ -1180,7 +1175,7 @@ impl CPU {
 
     fn wacky(data: u32, idx: u32, cpu: &CPU, bus: &Bus, rdy: bool) -> Bus {
         let hi1 = (cpu.vector >> 8).wrapping_add(1);
-        let val = if rdy { data } else { data & hi1 };
+        let val = if !rdy { data } else { data & hi1 };
         if bus.addr != cpu.vector.wrapping_add(idx) {
             bus.write((data & hi1).wrapping_shl(8) | bus.addr & 0xff, val)
         } else {
@@ -1284,8 +1279,6 @@ impl CPU {
             cpu.write_sp(&bus, cpu.flags.0 | 0b0011_0000)
         };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
-        // cpu.intg = false;
-        // cpu.nmi_pending = false;
         bus
     }
 
@@ -1299,6 +1292,7 @@ impl CPU {
         let bus = bus.read(cpu.vector.wrapping_add(1));
         cpu.vector = vec_lo;
         cpu.intg = false;
+        // A short NMI pulse during BRK will be "lost".
         if cpu.nmi_history & 0b1 == 0b0 {
             cpu.nmi_pending = false;
         }

@@ -363,7 +363,7 @@ impl Harness {
         let bus = if let Some(regs) = test_case.regs {
             Bus::new(regs.pc, pmem[regs.pc as usize])
         } else {
-            Bus::new(0, 0)
+            Bus::new(0, pmem[0])
         };
         let mut ctrl = Control::new();
         if test_case.regs.is_none() {
@@ -416,9 +416,9 @@ impl Harness {
     fn r_tick(&mut self) {
         nmos::tick(&mut self.cpu, &mut self.bus, &mut self.ctrl);
         if self.bus.rw() {
-            self.bus.set_data(self.mem[self.bus.addr as usize]);
+            self.bus.data = self.mem[self.bus.addr as usize] as u32;
         } else {
-            self.mem[self.bus.addr as usize] = self.bus.data();
+            self.mem[self.bus.addr as usize] = self.bus.data as u8;
         }
     }
 
@@ -657,13 +657,13 @@ fn test_ane_lax_rdy() {
         let mut h = Harness::new(Backend::perfect(), &tc);
         h.tick();
         assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
-        h.set_rdy(true);
+        h.set_rdy(false);
         h.tick();
         assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
         h.poke(0x0201, 0xf0); // simulated DMA control of data bus
         h.tick();
         assert_eq!(h.show_p()[0..21], h.show_r()[0..21]);
-        h.set_rdy(false);
+        h.set_rdy(true);
         h.poke(0x0201, 0xff);
         h.tick();
         assert_eq!(h.show_p(), h.show_r());
