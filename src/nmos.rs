@@ -2499,21 +2499,21 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
     let cycle_op = OP_CYCLES[op_cyc as usize];
     match cycle_op {
         Implicit0 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::peek_pc(cpu, bus)
         }
         ImmBra0 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::read_pc(cpu, bus)
         }
         Zp1 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::zp_1(cpu, bus)
         }
         ZpRmw1 => CPU::zp_1(cpu, bus),
         ReadPc => CPU::read_pc(cpu, bus),
         ReadAddr => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::follow_vec(cpu, bus)
         }
         DummyPc => CPU::peek_pc(cpu, bus),
@@ -2521,7 +2521,7 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         VecZpX => CPU::vec_zp_x(cpu, bus),
         VecZpY => CPU::vec_zp_y(cpu, bus),
         ZpIOperand => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::read_vec(cpu, bus)
         }
         IndXPrepVec => CPU::ind_x_prep_vec(cpu, bus),
@@ -2534,19 +2534,19 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         ReadVec2 => CPU::read_vec_2(cpu, bus),
         FollowVec => CPU::follow_vec(cpu, bus),
         FollowVecX => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::follow_vec_x(cpu, bus)
         }
         FollowVecXRmw => CPU::follow_vec_x(cpu, bus),
         FollowVecY => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::follow_vec_y(cpu, bus)
         }
         FollowVecYRmw => CPU::follow_vec_y(cpu, bus),
         EmptyFinal => CPU::empty_final(cpu, bus),
         Pop => CPU::pop(cpu, bus),
         Pull => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::pull(cpu, bus)
         }
         SubSetVec => CPU::sub_set_vec(cpu, bus),
@@ -2555,43 +2555,43 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         Sty => CPU::sty(cpu, bus),
         Sax => CPU::sax(cpu, bus),
         StaVec1 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sta_vec_1(cpu, bus)
         }
         StxVec1 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::stx_vec_1(cpu, bus)
         }
         StyVec1 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sty_vec_1(cpu, bus)
         }
         SaxVec1 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sax_vec_1(cpu, bus)
         }
         StaVec2 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sta_vec_2(cpu, bus)
         }
         StxVec2 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::stx_vec_2(cpu, bus)
         }
         StyVec2 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sty_vec_2(cpu, bus)
         }
         SaxVec2 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sax_vec_2(cpu, bus)
         }
         StaVecX => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sta_vec_x(cpu, bus)
         }
         StaVecY => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::sta_vec_y(cpu, bus)
         }
         Jump => CPU::jump(cpu, bus),
@@ -2602,7 +2602,7 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         OpAnd => CPU::op_and(cpu, bus),
         OpArr => CPU::op_arr(cpu, bus),
         OpAsl => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_asl(cpu, bus)
         }
         OpAslA => CPU::op_asl_a(cpu, bus),
@@ -2615,24 +2615,24 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         OpCpx => CPU::op_cpx(cpu, bus),
         OpCpy => CPU::op_cpy(cpu, bus),
         OpDcp => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_dcp(cpu, bus)
         }
         OpDec => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_dec(cpu, bus)
         }
         OpDex => CPU::op_dex(cpu, bus),
         OpDey => CPU::op_dey(cpu, bus),
         OpEor => CPU::op_eor(cpu, bus),
         OpInc => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_inc(cpu, bus)
         }
         OpInx => CPU::op_inx(cpu, bus),
         OpIny => CPU::op_iny(cpu, bus),
         OpIsc => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_isc(cpu, bus)
         }
         OpLas => CPU::op_las(cpu, bus),
@@ -2642,37 +2642,37 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         OpLdx => CPU::op_ldx(cpu, bus),
         OpLdy => CPU::op_ldy(cpu, bus),
         OpLsr => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_lsr(cpu, bus)
         }
         OpLsrA => CPU::op_lsr_a(cpu, bus),
         OpOra => CPU::op_ora(cpu, bus),
         OpPha => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_pha(cpu, bus)
         }
         OpPla => CPU::op_pla(cpu, bus),
         OpPhp => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_php(cpu, bus)
         }
         OpPlp => CPU::op_plp(cpu, bus),
         OpRla => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_rla(cpu, bus)
         }
         OpRol => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_rol(cpu, bus)
         }
         OpRolA => CPU::op_rol_a(cpu, bus),
         OpRor => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_ror(cpu, bus)
         }
         OpRorA => CPU::op_ror_a(cpu, bus),
         OpRra => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_rra(cpu, bus)
         }
         OpSbc => CPU::op_sbc(cpu, bus),
@@ -2681,11 +2681,11 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         OpSed => CPU::op_sed(cpu, bus),
         OpSei => CPU::op_sei(cpu, bus),
         OpSlo => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_slo(cpu, bus)
         }
         OpSre => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_sre(cpu, bus)
         }
         OpTas => CPU::op_tas(cpu, bus),
@@ -2697,15 +2697,15 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         OpTya => CPU::op_tya(cpu, bus),
         OpAne => CPU::op_ane(cpu, bus, ctrl.rdy),
         OpAhx => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_ahx(cpu, bus, ctrl.rdy)
         }
         OpShx => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_shx(cpu, bus, ctrl.rdy)
         }
         OpShy => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::op_shy(cpu, bus, ctrl.rdy)
         }
         Bpl => CPU::bpl(cpu, bus),
@@ -2717,8 +2717,8 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         Bne => CPU::bne(cpu, bus),
         Beq => CPU::beq(cpu, bus),
         Branch2 => {
-            cpu.poll_intg(ctrl);
-            CPU::branch_2(cpu, bus)
+            // cpu.poll_intg(ctrl.res);
+            CPU::branch_2(cpu, bus, ctrl.res)
         }
         Brk1 => CPU::brk_1(cpu, bus, ctrl.res),
         Brk2 => CPU::brk_2(cpu, bus, ctrl.res, ctrl.nmi),
@@ -2730,12 +2730,12 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         Brk5 => CPU::brk_5(cpu, bus),
         Brk6 => CPU::brk_6(cpu, bus),
         Jmp1 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::jmp_1(cpu, bus)
         }
         JmpInd2 => CPU::jmp_ind_2(cpu, bus),
         JmpInd3 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::jmp_ind_3(cpu, bus)
         }
         Jsr2 => CPU::jsr_2(cpu, bus),
@@ -2745,11 +2745,11 @@ pub fn exec(cpu: &mut CPU, bus: &Bus, ctrl: &mut Control) -> Bus {
         Jam4 => CPU::jam_4(cpu, bus, ctrl.res),
         Rti3 => CPU::rti_3(cpu, bus),
         Rti4 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::rti_4(cpu, bus)
         }
         Rts4 => {
-            cpu.poll_intg(ctrl);
+            cpu.poll_intg(ctrl.res);
             CPU::rts_4(cpu, bus)
         }
         NoCycle => *bus,

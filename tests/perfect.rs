@@ -670,6 +670,12 @@ fn test_ane_lax_rdy() {
     }
 }
 
+fn log_run(log: (Vec<String>, Vec<String>)) {
+    for i in 0..log.0.len() {
+        println!("{}\n{}", log.0[i], log.1[i]);
+    }
+}
+
 #[test]
 fn test_brk() {
     let tc = TestCase {
@@ -700,7 +706,7 @@ fn test_brk() {
     // NMI pulse long enough to not be "lost"
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(13),
+        StopTest::Cycles(19),
         &[(3, Intr::Nmi, true), (6, Intr::Nmi, false)],
     );
 

@@ -14,7 +14,7 @@ fn main() -> Result<()> {
         // TODO: display menu of "built-in" scenarios
     }
 
-    let mut system = opts.system(!opts.has_query)?;
+    let mut system = opts.system()?;
     if opts.has_query {
         system.run_triggers(0);
         system.show();
@@ -36,6 +36,7 @@ struct System {
     triggers: HashMap<u32, Vec<Trigger>>,
     steps: u32,
     cycle: u32,
+    from_query: bool,
 }
 
 impl System {
@@ -87,8 +88,16 @@ impl System {
             self.cpu.sp(),
             self.cpu.flags(),
             self.cpu.op(),
-            self.ctrl.irq as u8,
-            self.ctrl.nmi as u8,
+            if self.from_query {
+                !self.ctrl.irq as u8
+            } else {
+                self.ctrl.irq as u8
+            },
+            if self.from_query {
+                !self.ctrl.nmi as u8
+            } else {
+                self.ctrl.nmi as u8
+            },
             self.ctrl.rdy as u8,
             self.cpu.intg() as u8
         );
@@ -155,14 +164,7 @@ impl Opts {
         let mut opts = Self {
             fixed: true,
             has_query: true,
-            regs: Some(Regs {
-                pc: Some(0),
-                a: Some(0xaa),
-                x: Some(0),
-                y: Some(0),
-                sp: Some(0xfd),
-                p: Some(0b110),
-            }),
+            regs: None,
             ..Default::default()
         };
         let mut addr: Option<u16> = None;
@@ -240,11 +242,22 @@ impl Opts {
                 _ => {}
             }
         }
-        if let Some(val) = reset {
+        let pc = if let Some(val) = reset {
             opts.mem
                 .get_or_insert_with(Vec::new)
                 .push((0xfffc, vec![val as u8, (val >> 8) as u8]));
-        }
+            val
+        } else {
+            0
+        };
+        opts.regs = Some(Regs {
+            pc: Some(pc),
+            a: Some(0xaa),
+            x: Some(0),
+            y: Some(0),
+            sp: Some(0xfd),
+            p: Some(0b110),
+        });
         Ok(opts)
     }
 
@@ -410,7 +423,8 @@ impl Opts {
 }
 
 impl Opts {
-    fn system(&mut self, strict: bool) -> Result<System> {
+    fn system(&mut self) -> Result<System> {
+        let strict = !self.has_query;
         let mut mem = [0u8; 65536];
         if self.has_query {
             mem[0..24].copy_from_slice(&[
@@ -433,7 +447,10 @@ impl Opts {
             }
         }
         let init = match &self.regs {
-            None => Default::default(),
+            None => Init {
+                pc: mem[0xfffc] as u16 | (mem[0xfffd] as u16).wrapping_shl(8),
+                ..Default::default()
+            },
             Some(regs) => Init {
                 pc: regs.pc.unwrap_or(0),
                 a: regs.a.unwrap_or(0),
@@ -476,6 +493,7 @@ impl Opts {
             triggers: self.triggers.clone(),
             steps: self.steps.unwrap_or(0),
             cycle: 0,
+            from_query: self.has_query,
         })
     }
 }
@@ -512,3 +530,27 @@ enum Trigger {
     Pin(Signal, bool),
     Dma(u8),
 }
+
+// IRQ during INC showing the latest point at which an IRQ will affect the next instruction
+// steps=50&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&irq0=15&irq1=30&a=0014&d=78
+
+// IRQ during SEI which does take effect before the I bit is set
+// steps=50&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&irq0=19&irq1=100&a=0014&d=78
+
+// IRQ one half-cycle later during SEI which does not take effect: I has been set and masks the interrupt
+// steps=50&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&irq0=20&irq1=100&a=0014&d=78
+
+// IRQ during CLI (IRQ has no effect on following instruction, interrupt occurs on the one after that.)
+// steps=50&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&irq0=3&irq1=20
+
+// late NMI (NMI during IRQ handling, causing NMI vector to be fetched and followed.)
+// steps=88&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&nmi0=25&nmi1=27&irq0=12&irq1=64&a=0014&d=78
+
+// later NMI (NMI during IRQ handling, just prior to vector fetch, too late to usurp the IRQ, does not even interrupt the first instruction of the IRQ handler, but the second one.)
+// steps=88&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&nmi0=26&irq0=12&irq1=74&a=0014&d=78
+
+// lost NMI (NMI during IRQ handling, showing that 2.5 cycles is too short for an NMI to be serviced if it falls during this critical time of fetching the IRQ vector)
+// steps=88&a=0011&d=58&a=fffe&d=2000&a=0020&d=e840&r=0010&nmi0=26&nmi1=31&irq0=12&irq1=74&a=0014&d=78
+
+// IRQ delayed by branch.
+// steps=88&a=0010&d=58e8&a=fffe&d=2000&a=0020&d=e840&r=0010&nmi0=26&nmi1=31&irq0=11&irq1=74&a=0012&d=d0fe&a=0014&d=78

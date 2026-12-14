@@ -367,8 +367,8 @@ impl CPU {
         *bus = exec(self, bus, ctrl);
     }
 
-    fn poll_intg(&mut self, ctrl: &Control) {
-        if ctrl.res || self.nmi_pending || (self.irq_pending && !self.flags.i()) {
+    fn poll_intg(&mut self, res: bool) {
+        if res || self.nmi_pending || (self.irq_pending && !self.flags.i()) {
             self.intg = true;
         }
     }
@@ -1227,11 +1227,12 @@ impl CPU {
         }
     }
 
-    fn branch_2(cpu: &mut CPU, bus: &Bus) -> Bus {
+    fn branch_2(cpu: &mut CPU, bus: &Bus, res: bool) -> Bus {
         if cpu.pc & 0xff00 == cpu.vector & 0xff00 {
             cpu.pc = cpu.vector;
             bus.fetch(cpu.pc)
         } else {
+            cpu.poll_intg(res);
             bus.read(cpu.pc & 0xff00 | cpu.vector & 0xff)
         }
     }
@@ -1262,6 +1263,7 @@ impl CPU {
         } else if cpu.nmi_pending || nmi {
             // if NMI is or has become active during the interrupt sequence,
             // it will override IRQ and "hijack" BRK
+            cpu.nmi_pending = false;
             cpu.vector = 0xfffa;
         } else {
             cpu.vector = 0xfffe;
@@ -1284,6 +1286,7 @@ impl CPU {
 
     fn brk_4(cpu: &mut CPU, bus: &Bus) -> Bus {
         cpu.flags.update_i(true);
+        cpu.intg = false;
         bus.read(cpu.vector)
     }
 
@@ -1291,7 +1294,6 @@ impl CPU {
         let vec_lo = bus.data;
         let bus = bus.read(cpu.vector.wrapping_add(1));
         cpu.vector = vec_lo;
-        cpu.intg = false;
         // A short NMI pulse during BRK will be "lost".
         if cpu.nmi_history & 0b1 == 0b0 {
             cpu.nmi_pending = false;
