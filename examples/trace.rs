@@ -44,9 +44,9 @@ impl System {
         self.run_triggers(self.cycle);
         nmos::tick(&mut self.cpu, &mut self.bus, &mut self.ctrl);
         if self.bus.rw() {
-            self.bus.data = self.mem[self.bus.addr as usize] as u32;
+            self.bus.set_data(self.mem[self.bus.addr() as usize]);
         } else {
-            self.mem[self.bus.addr as usize] = self.bus.data as u8;
+            self.mem[self.bus.addr() as usize] = self.bus.data();
         }
         self.show();
         self.cycle += 1;
@@ -66,7 +66,7 @@ impl System {
                         self.ctrl.rdy = !*assert;
                     }
                     Trigger::Dma(data) => {
-                        self.bus.data = *data as u32;
+                        self.bus.set_data(*data);
                     }
                 }
             }
@@ -77,8 +77,8 @@ impl System {
         println!(
             "{:>4}  {:04x}  {:02x}  {}  {}  {:04x}  {:02x}  {:02x}  {:02x}  {:02x}  {}  {:02x}  {}  {}  {}  {}",
             self.cycle,
-            self.bus.addr,
-            self.bus.data,
+            self.bus.addr(),
+            self.bus.data(),
             self.bus.rw() as u8,
             self.bus.sync() as u8,
             self.cpu.pc(),
@@ -460,9 +460,9 @@ impl Opts {
                 flags: regs.p.unwrap_or(0b110),
             },
         };
-        let cpu = CPU::new(&Some(init), &Default::default());
+        let ctrl = Control::new(false);
+        let cpu = CPU::new(&Some(init), &ctrl);
         let bus: Bus = Bus::new(init.pc, mem[init.pc as usize]);
-        let ctrl = Control::new();
         for (cycle, bytes) in self.dma.iter().flatten() {
             for (i, &byte) in bytes.iter().enumerate() {
                 let offset = u32::try_from(i).map_err(|_| anyhow!("DMA cycle out of range"))?;

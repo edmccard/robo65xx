@@ -14,15 +14,15 @@ fn main() {
     let mut mem = Vec::new();
     file.read_to_end(&mut mem).unwrap();
 
+    let mut ctrl = Control::new(false);
     let mut cpu = CPU::new(
         &Some(Init {
             pc: 0x400,
             ..Default::default()
         }),
-        &Default::default(),
+        &ctrl,
     );
     let mut bus = Bus::new(0x400, mem[0x400]);
-    let mut ctrl = Control::new();
 
     let now = Instant::now();
     loop {
@@ -31,9 +31,9 @@ fn main() {
             nmos::tick(&mut cpu, &mut bus, &mut ctrl);
             // println!("{} {}", bus, cpu);
             if bus.rw() {
-                bus.data = mem[bus.addr as usize] as u32;
+                bus.set_data(mem[bus.addr() as usize]);
             } else {
-                mem[bus.addr as usize] = bus.data as u8;
+                mem[bus.addr() as usize] = bus.data();
             }
             if bus.sync() {
                 break;

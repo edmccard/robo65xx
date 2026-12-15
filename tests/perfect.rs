@@ -346,8 +346,16 @@ impl Harness {
         };
         let p6502 = Chip::new(backend, &mut pmem, pregs);
 
+        let (bus, ctrl) = if let Some(regs) = test_case.regs {
+            (
+                Bus::new(regs.pc, pmem[regs.pc as usize]),
+                Control::new(false),
+            )
+        } else {
+            (Bus::new(0, pmem[0]), Control::new(true))
+        };
         let cpu = if test_case.regs.is_some() {
-            CPU::new(&test_case.regs, &Default::default())
+            CPU::new(&test_case.regs, &ctrl)
         } else {
             let pregs = p6502.initial_regs();
             let regs = Some(Init {
@@ -358,17 +366,8 @@ impl Harness {
                 sp: pregs.sp,
                 flags: pregs.p,
             });
-            CPU::new(&regs, &Default::default())
+            CPU::new(&regs, &ctrl)
         };
-        let bus = if let Some(regs) = test_case.regs {
-            Bus::new(regs.pc, pmem[regs.pc as usize])
-        } else {
-            Bus::new(0, pmem[0])
-        };
-        let mut ctrl = Control::new();
-        if test_case.regs.is_none() {
-            ctrl.res = true;
-        }
 
         let mut harness = Self {
             cpu,
@@ -416,9 +415,9 @@ impl Harness {
     fn r_tick(&mut self) {
         nmos::tick(&mut self.cpu, &mut self.bus, &mut self.ctrl);
         if self.bus.rw() {
-            self.bus.data = self.mem[self.bus.addr as usize] as u32;
+            self.bus.set_data(self.mem[self.bus.addr() as usize]);
         } else {
-            self.mem[self.bus.addr as usize] = self.bus.data as u8;
+            self.mem[self.bus.addr() as usize] = self.bus.data();
         }
     }
 
@@ -438,7 +437,7 @@ impl Harness {
     ) -> (Vec<String>, Vec<String>) {
         let mut p_log = Vec::<String>::new();
         let mut log = Vec::<String>::new();
-        let mut cycles = 0;
+        let mut cycles = 1;
         let mut sigindex = 0;
         loop {
             match stop {
@@ -477,7 +476,7 @@ impl Harness {
             }
         }
 
-        cycles = 0;
+        cycles = 1;
         sigindex = 0;
         loop {
             match stop {
@@ -600,7 +599,7 @@ fn test_jam() {
                 }),
             };
             let mut h = Harness::new(Backend::perfect(), &test_case);
-            h.run_signals_until(StopTest::Cycles(6), &[]);
+            h.run_signals_until(StopTest::Cycles(7), &[]);
         }
     }
 }
@@ -670,56 +669,162 @@ fn test_ane_lax_rdy() {
     }
 }
 
-fn log_run(log: (Vec<String>, Vec<String>)) {
-    for i in 0..log.0.len() {
-        println!("{}\n{}", log.0[i], log.1[i]);
+#[allow(unused)]
+trait ShowRun {
+    fn show(&self);
+}
+
+impl ShowRun for (Vec<String>, Vec<String>) {
+    fn show(&self) {
+        for i in 0..self.0.len() {
+            println!("{:>2} {}\n   {}", i + 1, self.0[i], self.1[i]);
+        }
     }
 }
 
 #[test]
-fn test_brk() {
-    let tc = TestCase {
-        mem: vec![
-            (0x200, vec![0x00, 0x00, 0xea]),
-            (0xfffa, vec![0x00, 0xc0, 0x00, 0xd0, 0x00, 0xe0]),
-            (0xc000, vec![0x40]),
-            (0xd000, vec![0x40]),
-            (0xe000, vec![0x40]),
+fn test_irq_nmi() {
+    let vmem = (
+        0x0000,
+        vec![
+            0xa9, 0x00, 0x20, 0x10, 0x00, 0x4c, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x40, 0xe8, 0x88, 0xe6, 0x0F, 0x38, 0x69, 0x02, 0x60,
         ],
-        regs: Some(Init { ..regs_default() }),
+    );
+    let vregs = Init {
+        pc: 0,
+        a: 0xaa,
+        x: 0,
+        y: 0,
+        sp: 0xfd,
+        flags: 0b110,
     };
 
-    // NMI "hijack"
+    let tc = TestCase {
+        mem: vec![
+            vmem.clone(),
+            (0x0011, vec![0x58]),
+            (0x0014, vec![0x78]),
+            (0x0020, vec![0xe8, 0x40]),
+            (0xfffe, vec![0x20, 0x00]),
+        ],
+        regs: Some(Init {
+            pc: 0x0010,
+            ..vregs
+        }),
+    };
+
+    // IRQ during INC showing the latest point at which an IRQ will affect
+    // the next instruction
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(7),
-        &[(2, Intr::Nmi, true), (3, Intr::Nmi, false)],
+        StopTest::Cycles(25),
+        &[(7, Intr::Irq, true), (15, Intr::Irq, false)],
     );
 
-    // "Lost" NMI
+    // IRQ during SEI which does take effect before the I bit is set
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(13),
-        &[(3, Intr::Nmi, true), (5, Intr::Nmi, false)],
+        StopTest::Cycles(25),
+        &[(9, Intr::Irq, true), (50, Intr::Irq, false)],
     );
 
-    // NMI pulse long enough to not be "lost"
+    // IRQ one half-cycle later during SEI which does not take effect:
+    // I has been set and masks the interrupt
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(19),
-        &[(3, Intr::Nmi, true), (6, Intr::Nmi, false)],
+        StopTest::Cycles(25),
+        &[(10, Intr::Irq, true), (50, Intr::Irq, false)],
     );
 
-    // NMI taken (after "lost" window)
+    // late NMI (NMI during IRQ handling, causing NMI vector to be
+    // fetched and followed.)
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(13),
-        &[(4, Intr::Nmi, true), (6, Intr::Nmi, false)],
+        StopTest::Cycles(88),
+        &[
+            (6, Intr::Irq, true),
+            (12, Intr::Nmi, true),
+            (13, Intr::Nmi, false),
+            (32, Intr::Irq, false),
+        ],
     );
-}
 
-#[test]
-fn test_irq_nmi() {
+    // later NMI (NMI during IRQ handling, just prior to vector fetch,
+    // too late to usurp the IRQ, does not even interrupt the first instruction
+    // of the IRQ handler, but the second one.)
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(88),
+        &[
+            (6, Intr::Irq, true),
+            (13, Intr::Nmi, true),
+            (37, Intr::Irq, false),
+        ],
+    );
+
+    // lost NMI (NMI during IRQ handling, showing that 2.5 cycles is too short
+    // for an NMI to be serviced if it falls during this critical time of
+    // fetching the IRQ vector)
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(88),
+        &[
+            (6, Intr::Irq, true),
+            (13, Intr::Nmi, true),
+            (15, Intr::Nmi, false),
+            (37, Intr::Irq, false),
+        ],
+    );
+
+    // IRQ delayed by branch.
+    let tc = TestCase {
+        mem: vec![
+            vmem.clone(),
+            (0x0010, vec![0x58, 0xe8]),
+            (0x0012, vec![0xd0, 0xfe]),
+            (0x0014, vec![0x78]),
+            (0x0020, vec![0xe8, 0x40]),
+            (0xfffe, vec![0x20, 0x00]),
+        ],
+        regs: Some(Init {
+            pc: 0x0010,
+            ..vregs
+        }),
+    };
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(88),
+        &[
+            (5, Intr::Irq, true),
+            (13, Intr::Nmi, true),
+            (15, Intr::Nmi, false),
+            (37, Intr::Irq, false),
+        ],
+    )
+    .show();
+
+    // IRQ during CLI (IRQ has no effect on following instruction,
+    // interrupt occurs on the one after that.)
+    let tc = TestCase {
+        mem: vec![
+            vmem.clone(),
+            (0x0011, vec![0x58]),
+            (0x0020, vec![0xe8, 0x40]),
+            (0xfffe, vec![0x20, 0x00]),
+        ],
+        regs: Some(Init {
+            pc: 0x0010,
+            ..vregs
+        }),
+    };
+
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(25),
+        &[(1, Intr::Irq, true), (10, Intr::Irq, false)],
+    );
+
     let tc = TestCase {
         mem: vec![(0x200, vec![0x58, 0xea, 0x4c, 0x00, 0x02, 0xea])],
         regs: Some(Init { ..regs_default() }),
@@ -728,15 +833,15 @@ fn test_irq_nmi() {
     // IRQ active for single cycle on T0
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(8),
-        &[(5, Intr::Irq, true), (6, Intr::Irq, false)],
+        StopTest::Cycles(9),
+        &[(6, Intr::Irq, true), (7, Intr::Irq, false)],
     );
 
     // IRQ active for single cycle before T0
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(8),
-        &[(4, Intr::Irq, true), (5, Intr::Irq, false)],
+        StopTest::Cycles(9),
+        &[(5, Intr::Irq, true), (6, Intr::Irq, false)],
     );
 
     let tc = TestCase {
@@ -744,22 +849,23 @@ fn test_irq_nmi() {
         regs: Some(Init { ..regs_default() }),
     };
 
-    // TODO: we want nmi active 1 cycle anytime before T0
-    //                          1 cycle on T0
-    //                          1 cycle after T0
-
     let mut h = Harness::new(Backend::perfect(), &tc);
     h.run_signals_until(
-        StopTest::Cycles(8),
-        &[(2, Intr::Nmi, true), (3, Intr::Nmi, false)],
-    );
-
-    let mut h = Harness::new(Backend::perfect(), &tc);
-    h.run_signals_until(
-        StopTest::Cycles(8),
+        StopTest::Cycles(9),
         &[(3, Intr::Nmi, true), (4, Intr::Nmi, false)],
     );
+
+    let mut h = Harness::new(Backend::perfect(), &tc);
+    h.run_signals_until(
+        StopTest::Cycles(9),
+        &[(4, Intr::Nmi, true), (5, Intr::Nmi, false)],
+    );
 }
+
+// #[test]
+// fn test_one() {
+//     run_test_perfect(0x01);
+// }
 
 #[test]
 fn test_all() {
@@ -772,6 +878,12 @@ fn test_all() {
                 println!(" -- test_timed");
             } else if [0x00, 0x40].contains(&opcode) {
                 println!(" -- test_brk");
+            } else if [
+                0x02, 0x12, 0x22, 0x32, 0x42, 0x52, 0x62, 0x72, 0x92, 0xb2, 0xd2,
+            ]
+            .contains(&opcode)
+            {
+                println!(" -- test_jam");
             } else {
                 println!();
             }

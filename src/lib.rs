@@ -4,8 +4,8 @@ pub mod nmos;
 
 #[derive(Clone, Copy)]
 pub struct Bus<const MAX: u32 = 0xffff> {
-    pub addr: u32,
-    pub data: u32,
+    addr: u32,
+    data: u32,
     write: bool,
     sync: bool,
 }
@@ -13,11 +13,23 @@ pub struct Bus<const MAX: u32 = 0xffff> {
 impl<const MAX: u32> Bus<MAX> {
     pub fn new(addr: u16, data: u8) -> Self {
         Self {
-            addr: addr as u32,
+            addr: addr as u32 & MAX,
             data: data as u32,
             write: false,
             sync: true,
         }
+    }
+
+    pub fn addr(&self) -> u16 {
+        self.addr as u16
+    }
+
+    pub fn data(&self) -> u8 {
+        self.data as u8
+    }
+
+    pub fn set_data(&mut self, data: u8) {
+        self.data = data as u32;
     }
 
     pub fn rw(&self) -> bool {
@@ -49,7 +61,7 @@ impl<const MAX: u32> Bus<MAX> {
     fn write(&self, addr: u32, data: u32) -> Bus {
         Bus {
             addr: addr & MAX,
-            data,
+            data: data & 0xff,
             write: true,
             sync: false,
         }
@@ -78,11 +90,11 @@ pub struct Control {
 }
 
 impl Control {
-    pub fn new() -> Self {
+    pub fn new(res: bool) -> Self {
         Self {
             irq: false,
             nmi: false,
-            res: false,
+            res: res,
             rdy: true,
         }
     }
@@ -282,7 +294,7 @@ impl Display for CPU {
 }
 
 impl CPU {
-    pub fn new(regs: &Option<Init>, magic: &Magic) -> Self {
+    pub fn new(regs: &Option<Init>, ctrl: &Control) -> Self {
         let mut cpu = Self {
             pc: 0,
             flags: Flags(0b110),
@@ -297,10 +309,10 @@ impl CPU {
             nmi_history: 0,
             nmi_pending: false,
             intg: false,
-            ane_const_1: magic.ane_const_1,
-            ane_const_2: magic.ane_const_2,
-            lax_const_1: magic.lax_const_1,
-            lax_const_2: magic.lax_const_2,
+            ane_const_1: 0,
+            ane_const_2: 0,
+            lax_const_1: 0,
+            lax_const_2: 0,
         };
         if let Some(regs) = regs {
             cpu.a = regs.a as u32;
@@ -309,10 +321,17 @@ impl CPU {
             cpu.sp = regs.sp as u32;
             cpu.flags.set_from(regs.flags as u32, 0b11111111);
             cpu.pc = regs.pc as u32;
-        } else {
-            cpu.intg = true;
         }
+        cpu.intg = ctrl.res;
+
         cpu
+    }
+
+    pub fn set_magic(&mut self, magic: &Magic) {
+        self.ane_const_1 = magic.ane_const_1;
+        self.ane_const_2 = magic.ane_const_2;
+        self.lax_const_1 = magic.lax_const_1;
+        self.lax_const_2 = magic.lax_const_2;
     }
 
     pub fn a(&self) -> u32 {
@@ -391,7 +410,7 @@ fn add_without_carry(a: u32, b: u32) -> u32 {
 // ALU operations.
 impl CPU {
     fn lda(data: u32, cpu: &mut Self) {
-        cpu.a = data & 0xff;
+        cpu.a = data;
         cpu.flags.set_nz(cpu.a);
     }
 
@@ -400,20 +419,20 @@ impl CPU {
     }
 
     fn ldx(data: u32, cpu: &mut Self) {
-        cpu.x = data & 0xff;
+        cpu.x = data;
         cpu.flags.set_nz(cpu.x);
     }
 
     fn lax(data: u32, cpu: &mut Self) {
-        cpu.x = data & 0xff;
-        cpu.a = data & 0xff;
+        cpu.x = data;
+        cpu.a = data;
         cpu.flags.set_nz(cpu.x);
     }
 
     fn las(data: u32, cpu: &mut Self) {
         cpu.sp &= data;
-        cpu.a = cpu.sp & 0xff;
-        cpu.x = cpu.sp & 0xff;
+        cpu.a = cpu.sp;
+        cpu.x = cpu.sp;
         cpu.flags.set_nz(cpu.a);
     }
 
@@ -1034,7 +1053,7 @@ impl CPU {
     }
 
     fn op_pla(cpu: &mut CPU, bus: &Bus) -> Bus {
-        cpu.a = bus.data & 0xff;
+        cpu.a = bus.data;
         cpu.flags.set_nz(cpu.a);
         bus.fetch(cpu.pc)
     }
@@ -1244,6 +1263,7 @@ impl CPU {
         let bus = if res {
             cpu.read_sp(&bus)
         } else {
+            // NEED &?
             cpu.write_sp(&bus, (cpu.pc >> 8) & 0xff)
         };
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
@@ -1323,6 +1343,7 @@ impl CPU {
     }
 
     fn jsr_2(cpu: &mut CPU, bus: &Bus) -> Bus {
+        // NEED &?
         let bus = cpu.write_sp(&bus, (cpu.pc >> 8) & 0xff);
         cpu.sp = cpu.sp.wrapping_sub(1) & 0xff;
         bus
